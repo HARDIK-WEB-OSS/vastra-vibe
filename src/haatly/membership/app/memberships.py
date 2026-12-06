@@ -187,6 +187,13 @@ class Memberships:
             raise MembershipNotFoundError
         return revoked
 
+    async def preview(self, context: TenantContext, token: str) -> UUID:
+        async with self.uow_factory(context) as uow:
+            invitation = await uow.invitations.present(hash_token(token))
+        if invitation is None or not invitation.is_open(self.clock.now()):
+            raise InvalidInvitationError
+        return invitation.store_id
+
     async def accept(self, context: TenantContext, token: str) -> Membership:
         user_id = require_user(context)
         now = self.clock.now()

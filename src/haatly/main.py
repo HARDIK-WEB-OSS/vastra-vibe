@@ -15,6 +15,7 @@ from haatly.catalog.public import (
     product_images,
 )
 from haatly.discovery.public import Discovery, SqlDiscoveryUnitOfWorkFactory, discovery_router
+from haatly.engagement.public import Engagement, SqlEngagementUnitOfWorkFactory, engagement_router
 from haatly.identity.public import (
     Accounts,
     Argon2idHasher,
@@ -30,6 +31,11 @@ from haatly.membership.public import (
     Memberships,
     SqlMembershipUnitOfWorkFactory,
     membership_router,
+)
+from haatly.notifications.public import (
+    Notifications,
+    SqlNotificationsUnitOfWorkFactory,
+    notifications_router,
 )
 from haatly.ordering.public import ordering_router
 from haatly.payments.public import (
@@ -80,6 +86,7 @@ from haatly.stores.public import (
     store_fee_router,
     stores_router,
 )
+from haatly.trade.public import SqlTradeUnitOfWorkFactory, Trade, trade_router
 from haatly.web.public import install_web
 
 API_PREFIX = "/v1"
@@ -110,6 +117,9 @@ def attach_services(
     app.state.catalog = Catalog(SqlCatalogUnitOfWorkFactory(engine), ids, clock)
     app.state.discovery = Discovery(SqlDiscoveryUnitOfWorkFactory(engine), clock)
     app.state.shopping = Shopping(SqlShoppingUnitOfWorkFactory(engine), ids, clock)
+    app.state.engagement = Engagement(SqlEngagementUnitOfWorkFactory(engine), ids, clock)
+    app.state.notifications = Notifications(SqlNotificationsUnitOfWorkFactory(engine), clock)
+    app.state.trade = Trade(SqlTradeUnitOfWorkFactory(engine), ids, clock)
     app.state.admin_desk = AdminDesk(SqlAdminUnitOfWorkFactory(engine), ids, clock)
     app.state.recovery = Recovery(
         SqlIdentityUnitOfWorkFactory(engine),
@@ -164,6 +174,9 @@ CORE_ROUTERS = (
     catalog_router,
     discovery_router,
     shopping_router,
+    engagement_router,
+    notifications_router,
+    trade_router,
     admin_desk_router,
 )
 COMMERCE_ROUTERS = (

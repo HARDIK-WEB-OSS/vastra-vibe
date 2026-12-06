@@ -1,0 +1,46 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Visits{% endblock %}
+{% block panel %}
+{{ ui.section_title("Visits", "Members who want to come to the store. Confirm, suggest another time, or decline. Times are India time.") }}
+{{ ui.error(error) }}
+{% if items %}
+<ul class="space-y-3">
+  {% for item in items %}
+  <li class="card p-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p class="font-bold text-ink">{{ item.starts_at | when }}</p>
+        <p class="text-sm text-gray-700">{{ item.party_size }} {{ "person" if item.party_size == 1 else "people" }} · asked {{ item.created_at | day }}</p>
+        {% if item.note %}<p class="mt-1 text-sm">{{ item.note }}</p>{% endif %}
+        {% if item.reply %}<p class="mt-1 text-sm text-gray-700">You said: {{ item.reply }}</p>{% endif %}
+      </div>
+      {{ ui.status_badge(item.status) }}
+    </div>
+    {% if item.status in ("requested", "rescheduled", "confirmed") %}
+    <div class="mt-3 flex flex-wrap items-end gap-2">
+      {% if item.status == "requested" %}
+      <form method="post" action="/seller/visits/{{ item.id }}/confirm" class="flex flex-wrap items-end gap-2">
+        <div><label class="label" for="r-{{ item.id }}">Message (optional)</label><input id="r-{{ item.id }}" name="reply" maxlength="500" class="field py-2"></div>
+        <button class="btn-primary">Confirm</button>
+      </form>
+      {% endif %}
+      {{ ui.post_button("/seller/visits/" ~ item.id ~ "/decline", "Decline", form_key, "btn-ghost min-h-9", "Decline this visit?") }}
+    </div>
+    <details class="mt-3">
+      <summary class="cursor-pointer text-sm font-semibold text-brand-700">Suggest another time</summary>
+      <form method="post" action="/seller/visits/{{ item.id }}/suggest" class="mt-3 grid gap-3 sm:grid-cols-3">
+        <div><label class="label" for="d-{{ item.id }}">Day</label><input id="d-{{ item.id }}" name="day" type="date" required class="field"></div>
+        <div><label class="label" for="s-{{ item.id }}">Time</label><select id="s-{{ item.id }}" name="slot" class="field">{% for slot in slots %}<option{% if slot == "11:00" %} selected{% endif %}>{{ slot }}</option>{% endfor %}</select></div>
+        <div><label class="label" for="m-{{ item.id }}">Message (optional)</label><input id="m-{{ item.id }}" name="reply" maxlength="500" class="field"></div>
+        <div class="sm:col-span-3"><button class="btn-outline">Suggest this time</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No visit requests yet", "Members can book a visit from your store page.") }}
+{% endif %}
+{% endblock %}

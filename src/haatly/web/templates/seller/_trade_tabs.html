@@ -1,0 +1,5 @@
+<nav class="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Trade sections">
+  {% for href, label in [("/seller/trade", "Find and connect"), ("/seller/trade/enquiries", "Enquiries"), ("/seller/trade/orders", "Bulk orders")] %}
+  <a href="{{ href }}" class="chip{% if request.url.path == href %} chip-on{% endif %}">{{ label }}</a>
+  {% endfor %}
+</nav>

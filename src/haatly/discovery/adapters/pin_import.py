@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import gzip
 import hashlib
 import sys
 from collections.abc import Mapping, Sequence
@@ -11,6 +12,7 @@ from haatly.discovery.domain.model import PIN_SHAPE, PostOffice
 from haatly.platform.public import DbRole, Settings, SystemClock, create_engine, database_url
 
 MISSING = frozenset({"", "na", "n/a", "null", "none", "-"})
+BUNDLED = Path(__file__).resolve().parents[1] / "data" / "pin_codes.csv.gz"
 
 
 def file_version(path: Path) -> str:
@@ -44,7 +46,8 @@ def office_of(row: Mapping[str, str]) -> PostOffice | None:
 def read_offices(path: Path) -> tuple[list[PostOffice], int]:
     rows = 0
     offices = []
-    with path.open(encoding="utf-8-sig", newline="") as handle:
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):
             rows += 1
             office = office_of(row)
@@ -73,9 +76,9 @@ def describe(summary: ImportSummary) -> str:
 
 
 def main(argv: Sequence[str] | None = None, settings: Settings | None = None) -> int:
-    arguments = list(sys.argv[1:] if argv is None else argv)
+    arguments = list(sys.argv[1:] if argv is None else argv) or [str(BUNDLED)]
     if len(arguments) != 1 or not Path(arguments[0]).is_file():
-        sys.stderr.write("usage: import-pins <data.gov.in pincode CSV>\n")
+        sys.stderr.write("usage: import-pins [data.gov.in pincode CSV, plain or .gz]\n")
         return 2
     summary = asyncio.run(run(Path(arguments[0]), settings or Settings()))
     sys.stdout.write(describe(summary) + "\n")

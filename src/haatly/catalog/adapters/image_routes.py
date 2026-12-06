@@ -130,6 +130,51 @@ async def upload_image(
         raise STORAGE_DOWN from error
 
 
+@router.post(
+    "/seller/store/photos",
+    status_code=status.HTTP_201_CREATED,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                kind: {"schema": {"type": "string", "format": "binary"}} for kind in UPLOAD_TYPES
+            },
+        }
+    },
+)
+async def upload_store_photo(
+    request: Request, context: SellerContextDep, images: ImagesDep
+) -> ImageOut:
+    kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if kind not in UPLOAD_TYPES:
+        raise invalid("unsupported_type")
+    data = await capped_body(request)
+    try:
+        return ImageOut.of(await images.upload_store_photo(context, data))
+    except InvalidImageError as error:
+        raise invalid(error.reason) from error
+    except TooManyImagesError as error:
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "too_many_images", "a store has at most 8 photos"
+        ) from error
+    except CatalogNotFoundError as error:
+        raise NOT_FOUND from error
+    except ObjectStoreError as error:
+        raise STORAGE_DOWN from error
+
+
+@router.get("/seller/store/photos")
+async def own_store_photos(context: SellerContextDep, images: ImagesDep) -> list[ImageOut]:
+    if context.store_id is None:
+        raise NOT_FOUND
+    return [ImageOut.of(image) for image in await images.store_photos(context, context.store_id)]
+
+
+@router.get("/stores/{store_id}/photos")
+async def store_photos(store_id: UUID, context: ContextDep, images: ImagesDep) -> list[ImageOut]:
+    return [ImageOut.of(image) for image in await images.store_photos(context, store_id)]
+
+
 @router.get("/seller/products/{product_id}/images")
 async def list_images(
     product_id: UUID, context: SellerContextDep, images: ImagesDep

@@ -1,0 +1,42 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Product requests{% endblock %}
+{% block panel %}
+{{ ui.section_title("Product requests", "Members tell you what they are looking for. Answer with a price, an alternative or an invitation to visit.") }}
+{{ ui.error(error) }}
+{% if items %}
+<ul class="space-y-3">
+  {% for item in items %}
+  <li class="card p-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p class="font-bold text-ink">{{ item.what }}</p>
+        <p class="text-sm text-gray-700">{{ item.created_at | when }} · {{ item.quantity }} {{ "piece" if item.quantity == 1 else "pieces" }}{% if item.size %} · size {{ item.size }}{% endif %}{% if item.colour %} · {{ item.colour }}{% endif %}{% if item.budget_paise is not none %} · budget {{ item.budget_paise | rupees }}{% endif %}</p>
+        {% if item.details %}<p class="mt-1 whitespace-pre-line text-sm">{{ item.details }}</p>{% endif %}
+      </div>
+      {{ ui.status_badge(item.status) }}
+    </div>
+    {% if item.reply_kind %}
+    <p class="mt-3 rounded-md bg-gray-50 p-3 text-sm"><span class="font-semibold">Your answer:</span> {{ dict(reply_kinds)[item.reply_kind] }}{% if item.quote_paise is not none %} · {{ item.quote_paise | rupees }}{% endif %}{% if item.reply_text %}. {{ item.reply_text }}{% endif %}</p>
+    {% endif %}
+    {% if item.status in ("open", "answered") %}
+    <details class="mt-3"{% if item.status == "open" %} open{% endif %}>
+      <summary class="cursor-pointer text-sm font-semibold text-brand-700">{{ "Answer" if item.status == "open" else "Answer again" }}</summary>
+      <form method="post" action="/seller/requests/{{ item.id }}/answer" class="mt-3 grid gap-3 sm:grid-cols-2">
+        {{ ui.select("kind", "Your answer", reply_kinds, "quote") }}
+        {{ ui.field("quote", "Price in ₹ (optional)", inputmode="decimal", maxlength=12) }}
+        <div class="sm:col-span-2">{{ ui.textarea("text", "Message", rows=2, maxlength=1000) }}</div>
+        <div class="flex flex-wrap gap-2 sm:col-span-2">
+          <button class="btn-primary">Send answer</button>
+        </div>
+      </form>
+      <div class="mt-2">{{ ui.post_button("/seller/requests/" ~ item.id ~ "/close", "Close without answering", form_key, "btn-ghost min-h-9") }}</div>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No requests yet", "When a member asks for something you do not show, it appears here.") }}
+{% endif %}
+{% endblock %}

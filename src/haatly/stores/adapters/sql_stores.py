@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from haatly.platform.public import Cursor, is_unique_violation
 from haatly.stores.adapters.tables import stores
 from haatly.stores.app.ports import AlreadyOwnsStoreError, SlugTakenError
-from haatly.stores.domain.model import PriceVisibility, Store, StoreChanges, StoreStatus
+from haatly.stores.domain.model import (
+    PriceVisibility,
+    Store,
+    StoreChanges,
+    StoreKind,
+    StoreStatus,
+)
 
 COLUMNS = (
     stores.c.id,
@@ -23,6 +29,13 @@ COLUMNS = (
     stores.c.price_visibility,
     stores.c.created_at,
     stores.c.platform_fee_bps,
+    stores.c.kinds,
+    stores.c.address_line,
+    stores.c.city,
+    stores.c.phone,
+    stores.c.opening_hours,
+    stores.c.benefits,
+    stores.c.min_order_note,
 )
 
 
@@ -38,6 +51,13 @@ def store_from_row(row: Row[tuple[object, ...]]) -> Store:
         price_visibility=PriceVisibility(row.price_visibility),
         created_at=row.created_at,
         platform_fee_bps=row.platform_fee_bps,
+        kinds=tuple(StoreKind(kind) for kind in row.kinds),
+        address_line=row.address_line,
+        city=row.city,
+        phone=row.phone,
+        opening_hours=row.opening_hours,
+        benefits=tuple(row.benefits),
+        min_order_note=row.min_order_note,
     )
 
 
@@ -55,6 +75,13 @@ class SqlStoreRepository:
             status=store.status.value,
             is_published=store.is_published,
             price_visibility=store.price_visibility.value,
+            kinds=sorted({kind.value for kind in store.kinds}),
+            address_line=store.address_line,
+            city=store.city,
+            phone=store.phone,
+            opening_hours=store.opening_hours,
+            benefits=list(store.benefits),
+            min_order_note=store.min_order_note,
             created_at=store.created_at,
             updated_at=store.created_at,
         )

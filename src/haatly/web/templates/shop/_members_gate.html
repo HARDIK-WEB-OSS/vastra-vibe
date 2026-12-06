@@ -1,0 +1,7 @@
+{% if not member %}
+<div class="card space-y-3 p-4">
+  <p class="font-semibold text-ink">This is for members of {{ store.name }}.</p>
+  <p class="text-sm text-gray-700">Ask to join. When the store approves you, you can come back here.</p>
+  <a class="btn-primary" href="/s/{{ store.slug }}">Go to {{ store.name }}</a>
+</div>
+{% endif %}

@@ -19,7 +19,13 @@ from haatly.stores.adapters.unit_of_work import (
 from haatly.stores.app.admin_desk import AdminDesk
 from haatly.stores.app.callers import Callers
 from haatly.stores.app.stores import Stores
-from haatly.stores.domain.model import PriceVisibility, Store, StoreChanges, StoreStatus
+from haatly.stores.domain.model import (
+    PriceVisibility,
+    Store,
+    StoreChanges,
+    StoreKind,
+    StoreStatus,
+)
 
 __all__ = [
     "AdminContextDep",
@@ -34,6 +40,7 @@ __all__ = [
     "SqlStoresUnitOfWorkFactory",
     "Store",
     "StoreChanges",
+    "StoreKind",
     "StoreStatus",
     "Stores",
     "UserContextDep",

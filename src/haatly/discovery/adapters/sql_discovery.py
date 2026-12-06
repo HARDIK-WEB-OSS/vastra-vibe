@@ -21,11 +21,12 @@ STORES_NEAR = text("""
 WITH origin AS (
     SELECT ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography AS point
 )
-SELECT d.id, d.name, d.slug, ST_Distance(l.location, origin.point) AS meters
+SELECT d.id, d.name, d.slug, d.kinds, d.city, ST_Distance(l.location, origin.point) AS meters
 FROM discovery.store_locations AS l
 JOIN stores.directory AS d ON d.id = l.store_id
 CROSS JOIN origin
 WHERE ST_DWithin(l.location, origin.point, :radius)
+  AND (CAST(:kind AS text) = '' OR CAST(:kind AS text) = ANY(d.kinds))
 ORDER BY meters, d.id
 LIMIT :limit
 """)
@@ -71,6 +72,8 @@ ORDER BY ts_rank(p.search, wanted.query) + word_similarity(:text, p.title) DESC,
 LIMIT :limit
 """)
 
+UPSERT_BATCH = 2000
+
 
 DELIVERS = text("""
 SELECT ST_DWithin(l.location, p.centroid, l.delivery_radius_km * 1000) AS delivers
@@ -106,8 +109,10 @@ class SqlPinDirectory:
         return PinCode(row.pin_code, row.district, row.state, Point(row.latitude, row.longitude))
 
     async def upsert(self, pins: Sequence[PinCode], version: str) -> None:
-        if not pins:
-            return
+        for start in range(0, len(pins), UPSERT_BATCH):
+            await self.upsert_batch(pins[start : start + UPSERT_BATCH], version)
+
+    async def upsert_batch(self, pins: Sequence[PinCode], version: str) -> None:
         statement = insert(pin_codes).values(
             [
                 {
@@ -193,9 +198,22 @@ class SqlNearbySearch:
             "limit": limit,
         }
 
-    async def stores(self, origin: Point, radius_m: float, limit: int) -> Sequence[NearbyStore]:
-        rows = await self.connection.execute(STORES_NEAR, self.params(origin, radius_m, limit))
-        return [NearbyStore(row.id, row.name, row.slug, rounded_km(row.meters)) for row in rows]
+    async def stores(
+        self, origin: Point, radius_m: float, limit: int, kind: str = ""
+    ) -> Sequence[NearbyStore]:
+        params = self.params(origin, radius_m, limit) | {"kind": kind}
+        rows = await self.connection.execute(STORES_NEAR, params)
+        return [
+            NearbyStore(
+                row.id,
+                row.name,
+                row.slug,
+                rounded_km(row.meters),
+                tuple(row.kinds),
+                row.city,
+            )
+            for row in rows
+        ]
 
     async def products(
         self, wanted: str, origin: Point, radius_m: float, limit: int

@@ -5,10 +5,12 @@ from sqlalchemy import URL, Connection, MetaData
 
 from haatly.catalog.public import catalog_metadata
 from haatly.discovery.public import discovery_metadata
+from haatly.engagement.public import engagement_metadata
 from haatly.identity.public import identity_metadata
 from haatly.inventory.public import inventory_metadata
 from haatly.ledger.public import ledger_metadata
 from haatly.membership.public import membership_metadata
+from haatly.notifications.public import notifications_metadata
 from haatly.ordering.public import ordering_metadata
 from haatly.payments.public import payments_metadata
 from haatly.payouts.public import payouts_metadata
@@ -16,6 +18,7 @@ from haatly.platform.public import DbRole, Settings, create_engine, database_url
 from haatly.reconciliation.public import reconciliation_metadata
 from haatly.shopping.public import shopping_metadata
 from haatly.stores.public import stores_metadata
+from haatly.trade.public import trade_metadata
 
 MODULE_METADATA: tuple[MetaData, ...] = (
     platform_metadata,
@@ -31,6 +34,9 @@ MODULE_METADATA: tuple[MetaData, ...] = (
     payouts_metadata,
     reconciliation_metadata,
     shopping_metadata,
+    notifications_metadata,
+    engagement_metadata,
+    trade_metadata,
 )
 MANAGED_SCHEMAS = frozenset(metadata.schema for metadata in MODULE_METADATA)
 VERSION_TABLE_SCHEMA = "public"

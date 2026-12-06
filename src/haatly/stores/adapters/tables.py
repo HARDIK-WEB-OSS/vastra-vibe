@@ -10,7 +10,7 @@ from sqlalchemy import (
     Table,
     Text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 
 from haatly.identity.public import identity_metadata
 from haatly.platform.public import module_metadata
@@ -38,6 +38,13 @@ stores = Table(
     Column("is_published", Boolean, nullable=False),
     Column("price_visibility", Text, nullable=False),
     Column("platform_fee_bps", Integer, nullable=False, server_default="0"),
+    Column("kinds", ARRAY(Text), nullable=False),
+    Column("address_line", Text, nullable=False),
+    Column("city", Text, nullable=False),
+    Column("phone", Text, nullable=False),
+    Column("opening_hours", Text, nullable=False),
+    Column("benefits", ARRAY(Text), nullable=False),
+    Column("min_order_note", Text, nullable=False),
     timestamp("created_at"),
     timestamp("updated_at"),
     CheckConstraint("status IN ('pending', 'active', 'suspended')", name="status_known"),

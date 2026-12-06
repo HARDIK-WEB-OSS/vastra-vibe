@@ -2,6 +2,12 @@
 {% import "ui.html" as ui %}
 {% block title %}Stores{% endblock %}
 {% block panel %}
+{{ ui.section_title("Overview") }}
+<dl class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Platform counts">
+  {% for key, label in [("users", "People"), ("stores_active", "Active stores"), ("stores_published", "Published stores"), ("stores_pending", "Stores waiting"), ("members", "Memberships"), ("join_requests", "Join requests"), ("products", "Products on sale"), ("pickups_open", "Pickup orders open"), ("pickups_collected", "Pickups collected"), ("requests_open", "Product requests open"), ("visits_upcoming", "Visits upcoming"), ("connections", "Store connections"), ("bulk_orders_open", "Bulk orders open")] %}
+  <div class="card p-3"><dt class="text-xs text-gray-700">{{ label }}</dt><dd class="text-2xl font-bold">{{ overview.get(key, 0) }}</dd></div>
+  {% endfor %}
+</dl>
 {{ ui.section_title("Stores") }}
 <nav aria-label="Store status" class="mb-4 flex gap-2">
   {% for status in statuses %}<a href="/admin?status={{ status }}" class="{{ 'chip-on' if status == wanted else 'chip' }}">{{ status | status }}</a>{% endfor %}

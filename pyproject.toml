@@ -261,6 +261,39 @@ protected_modules = ["haatly.shopping.domain", "haatly.shopping.app", "haatly.sh
 allowed_importers = ["haatly.shopping"]
 
 [[tool.importlinter.contracts]]
+name = "engagement layers"
+type = "layers"
+layers = ["haatly.engagement.public", "haatly.engagement.adapters", "haatly.engagement.app", "haatly.engagement.domain"]
+
+[[tool.importlinter.contracts]]
+name = "engagement internals are reachable only through engagement.public"
+type = "protected"
+protected_modules = ["haatly.engagement.domain", "haatly.engagement.app", "haatly.engagement.adapters"]
+allowed_importers = ["haatly.engagement"]
+
+[[tool.importlinter.contracts]]
+name = "notifications layers"
+type = "layers"
+layers = ["haatly.notifications.public", "haatly.notifications.adapters", "haatly.notifications.app", "haatly.notifications.domain"]
+
+[[tool.importlinter.contracts]]
+name = "notifications internals are reachable only through notifications.public"
+type = "protected"
+protected_modules = ["haatly.notifications.domain", "haatly.notifications.app", "haatly.notifications.adapters"]
+allowed_importers = ["haatly.notifications"]
+
+[[tool.importlinter.contracts]]
+name = "trade layers"
+type = "layers"
+layers = ["haatly.trade.public", "haatly.trade.adapters", "haatly.trade.app", "haatly.trade.domain"]
+
+[[tool.importlinter.contracts]]
+name = "trade internals are reachable only through trade.public"
+type = "protected"
+protected_modules = ["haatly.trade.domain", "haatly.trade.app", "haatly.trade.adapters"]
+allowed_importers = ["haatly.trade"]
+
+[[tool.importlinter.contracts]]
 name = "web layers"
 type = "layers"
 layers = ["haatly.web.public", "haatly.web.adapters"]
@@ -276,7 +309,7 @@ layers = [
     "haatly.payouts",
     "haatly.payments",
     "haatly.ordering",
-    "haatly.discovery | haatly.inventory | haatly.shopping",
+    "haatly.discovery | haatly.inventory | haatly.shopping | haatly.engagement | haatly.notifications | haatly.trade",
     "haatly.catalog",
     "haatly.membership",
     "haatly.stores",
@@ -302,6 +335,9 @@ forbidden_modules = [
     "haatly.payouts.public",
     "haatly.reconciliation.public",
     "haatly.shopping.public",
+    "haatly.engagement.public",
+    "haatly.notifications.public",
+    "haatly.trade.public",
 ]
 
 [[tool.importlinter.contracts]]

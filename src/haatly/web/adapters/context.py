@@ -26,6 +26,7 @@ class Visit:
     me: dict[str, Any] | None = None
     store: dict[str, Any] | None = None
     bag: int = 0
+    unread: int = 0
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -73,6 +74,11 @@ async def visit_of(request: Request) -> AsyncIterator[Visit]:
     try:
         if request.cookies.get(SESSION_COOKIE):
             visit.me = await api.maybe("/me")
+        if visit.me is not None and not visit.me.get("is_admin"):
+            visit.store = await api.maybe("/seller/store")
+        if visit.me is not None:
+            counted = await api.maybe("/me/notifications/unread")
+            visit.unread = int(counted["unread"]) if counted else 0
         if visit.me is not None and visit.checkout:
             groups = await api.maybe("/me/cart") or []
             visit.bag = sum(line["quantity"] for group in groups for line in group["lines"])

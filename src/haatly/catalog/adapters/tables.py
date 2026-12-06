@@ -15,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     column,
     table,
+    text,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
 
@@ -161,7 +162,7 @@ product_images = Table(
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("store_id", UUID(as_uuid=True), nullable=False),
-    Column("product_id", UUID(as_uuid=True), nullable=False),
+    Column("product_id", UUID(as_uuid=True), nullable=True),
     Column("key", Text, nullable=False, unique=True),
     Column("status", Text, nullable=False),
     Column("position", Integer, nullable=False),
@@ -174,4 +175,10 @@ product_images = Table(
     CheckConstraint("status IN ('uploading', 'ready', 'deleting')", name="status_known"),
     CheckConstraint("position >= 0 AND width > 0 AND height > 0", name="dimensions_positive"),
     Index("ix_product_images_product_id", "product_id", "position"),
+    Index(
+        "ix_product_images_store_photos",
+        "store_id",
+        "position",
+        postgresql_where=text("product_id IS NULL"),
+    ),
 )

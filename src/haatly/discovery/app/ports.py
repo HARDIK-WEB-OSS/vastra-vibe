@@ -30,7 +30,9 @@ class LocationRepository(Protocol):
 
 
 class NearbySearch(Protocol):
-    async def stores(self, origin: Point, radius_m: float, limit: int) -> Sequence[NearbyStore]: ...
+    async def stores(
+        self, origin: Point, radius_m: float, limit: int, kind: str = ""
+    ) -> Sequence[NearbyStore]: ...
 
     async def products(
         self, text: str, origin: Point, radius_m: float, limit: int

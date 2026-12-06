@@ -2,6 +2,7 @@ import re
 import secrets
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import timedelta
 from enum import StrEnum
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -71,6 +72,7 @@ PRICE_SCAN_STATES = {
 VICTIM_PIN = ("560001", 12.9716, 77.5946)
 OTHER_PIN = ("560002", 12.9750, 77.6000)
 PLACEHOLDER = re.compile(r"^\{(\w+)\}$")
+INNER_PLACEHOLDER = re.compile(r"\{(\w+)\}")
 STOCKED_UNITS = 10
 WEBHOOK_SECRET = "whsec_test_0123456789"
 WEBHOOK_ROUTE = f"POST /v1{WEBHOOK_PATH}"
@@ -102,6 +104,18 @@ ADDRESS_FORM = {
     "city": "Bengaluru",
     "pin_code": "{pin_code}",
 }
+ENGAGED_IDS = (
+    "request_id",
+    "visit_id",
+    "pickup_id",
+    "notification_id",
+    "connection_id",
+    "enquiry_id",
+    "bulk_order_id",
+)
+PLANTED_IDS = ("request_id", "visit_id", "pickup_id", "notification_id")
+PLANTED_MARKERS = tuple(f"{{{name}}}" for name in PLANTED_IDS)
+TRADE_FORM_ORDER = "POST /seller/trade/stores/{store_id}/order"
 WEB_FORMS: dict[str, dict[str, str]] = {
     "POST /login": {"email": "{email}", "password": "{password}"},
     "POST /logout": {},
@@ -150,6 +164,41 @@ WEB_FORMS: dict[str, dict[str, str]] = {
     WEB_CHECKOUT: ADDRESS_FORM | {"address_id": "new", "form_key": "{form_key}"},
     "POST /orders/{order_id}/cancel": {"form_key": "{form_key}"},
     "POST /orders/{order_id}/return": {"reason": "Colour differs", "form_key": "{form_key}"},
+    "POST /s/{slug}/request": {"what": "Red silk saree", "quantity": "1"},
+    "POST /s/{slug}/visit": {"day": "2030-01-15", "slot": "11:00", "party_size": "2"},
+    "POST /p/{product_id}/pickup": {"variant_id": "{variant_id}", "quantity": "1"},
+    "POST /account/requests/{request_id}/withdraw": {},
+    "POST /account/visits/{visit_id}/cancel": {},
+    "POST /account/visits/{visit_id}/accept": {},
+    "POST /account/pickups/{pickup_id}/cancel": {},
+    "POST /seller/requests/{request_id}/answer": {"kind": "message", "text": "Come by"},
+    "POST /seller/requests/{request_id}/close": {},
+    "POST /seller/visits/{visit_id}/confirm": {"reply": "See you"},
+    "POST /seller/visits/{visit_id}/decline": {"reply": "Closed"},
+    "POST /seller/visits/{visit_id}/suggest": {"day": "2030-01-16", "slot": "12:00"},
+    "POST /seller/pickups/{pickup_id}/accept": {"reply": "Ready soon"},
+    "POST /seller/pickups/{pickup_id}/ready": {},
+    "POST /seller/pickups/{pickup_id}/collected": {},
+    "POST /seller/pickups/{pickup_id}/cancel": {"reply": "Sold out"},
+    "POST /seller/products/{product_id}/status": {"status": "active"},
+    "POST /seller/trade/stores/{store_id}/connect": {"note": "Hello"},
+    "POST /seller/trade/connections/{connection_id}/accept": {},
+    "POST /seller/trade/connections/{connection_id}/decline": {},
+    "POST /seller/trade/stores/{store_id}/enquire": {"subject": "Rates", "body": "Your rates?"},
+    "POST /seller/trade/enquiries/{enquiry_id}/reply": {"body": "Thanks"},
+    TRADE_FORM_ORDER: {"qty-{variant_id}": "10", "note": "Bulk"},
+    "POST /seller/trade/orders/{bulk_order_id}/quote": {"total": "100", "reply": "Quote"},
+    "POST /seller/trade/orders/{bulk_order_id}/accept": {},
+    "POST /seller/trade/orders/{bulk_order_id}/decline": {},
+    "POST /seller/trade/orders/{bulk_order_id}/dispatch": {},
+    "POST /seller/trade/orders/{bulk_order_id}/complete": {},
+    "POST /seller/trade/orders/{bulk_order_id}/cancel": {},
+    "POST /seller/variants/{variant_id}/wholesale": {
+        "product_id": "{product_id}",
+        "wholesale_price": "1800",
+        "min_quantity": "10",
+    },
+    "POST /seller/store/photos/{image_id}/delete": {},
 }
 ROUTE_PATH_VALUES: dict[str, dict[str, str]] = {
     "POST /admin/stores/{store_id}/{action}": {"action": "fee"},
@@ -302,6 +351,10 @@ class World:
     admin: Actor
     orders: VictimOrders | None = None
     dead_job_id: str = field(default_factory=lambda: str(uuid4()))
+    engaged: dict[str, str] = field(
+        default_factory=lambda: {name: str(uuid4()) for name in ENGAGED_IDS}
+    )
+    planted: str = field(default_factory=lambda: unique("planted secret"))
 
     @property
     def actors(self) -> dict[str, Actor]:
@@ -334,6 +387,7 @@ class World:
             "order_id": str(uuid4()) if self.orders is None else self.orders.pending,
             "return_id": str(uuid4()),
             "job_id": self.dead_job_id,
+            **self.engaged,
             "name": STATIC_FILE,
             "relative": STATIC_FILE,
             "action": "verify",
@@ -376,6 +430,8 @@ class World:
         found |= victim.shop.members_only.secrets | victim.shop.draft.secrets
         if self.orders is not None:
             found |= self.orders.secrets
+        found.add(self.planted)
+        found |= {self.engaged[name] for name in PLANTED_IDS}
         if self.state != "live":
             store = victim.store
             found |= {str(store.id), store.name, store.slug, store.description}
@@ -469,7 +525,12 @@ def placeholder_value(name: str, actor: Actor, world: World, mode: Mode) -> Any:
 
 def resolve(value: Any, actor: Actor, world: World, mode: Mode) -> Any:
     if isinstance(value, dict):
-        return {key: resolve(item, actor, world, mode) for key, item in value.items()}
+        return {
+            INNER_PLACEHOLDER.sub(lambda found: world.path_values[found.group(1)], key): resolve(
+                item, actor, world, mode
+            )
+            for key, item in value.items()
+        }
     if isinstance(value, list):
         return [resolve(item, actor, world, mode) for item in value]
     match = PLACEHOLDER.match(value) if isinstance(value, str) else None
@@ -574,7 +635,25 @@ TENANT_QUERIES = {
     "cart_lines": "SELECT * FROM shopping.cart_lines WHERE user_id = ANY(:people)",
     "wishlist": "SELECT * FROM shopping.wishlist_items WHERE user_id = ANY(:people)",
     "sessions": "SELECT * FROM identity.sessions WHERE user_id = ANY(:people)",
+    "product_requests": "SELECT * FROM engagement.product_requests WHERE store_id = :store",
+    "visits": "SELECT * FROM engagement.visits WHERE store_id = :store",
+    "pickup_orders": "SELECT * FROM engagement.pickup_orders WHERE store_id = :store",
+    "notifications": "SELECT * FROM notifications.notifications WHERE user_id = ANY(:people)",
+    "wholesale_terms": "SELECT * FROM trade.wholesale_terms WHERE store_id = :store",
+    "bulk_orders": (
+        "SELECT * FROM trade.bulk_orders WHERE :store IN (buyer_store_id, seller_store_id)"
+    ),
+    "trade_connections": (
+        "SELECT id, from_store_id <> :store, * FROM trade.connections "
+        "WHERE :store IN (from_store_id, to_store_id)"
+    ),
+    "trade_enquiries": (
+        "SELECT id, from_store_id <> :store, * FROM trade.enquiries "
+        "WHERE :store IN (from_store_id, to_store_id)"
+    ),
 }
+FROM_OUTSIDE = {"trade_connections", "trade_enquiries"}
+ALERTS = "notifications"
 
 
 @dataclass(frozen=True)
@@ -604,9 +683,18 @@ def own_new_rows_only(actor: Actor, before: Snapshot, after: Snapshot) -> list[s
             if key in before.rows[table]:
                 continue
             owned = table == "memberships" and actor.user_id is not None and actor.user_id in row
+            owned = owned or (table in FROM_OUTSIDE and row[1] is True)
+            owned = owned or (table == ALERTS and outside_alert(row))
             if not owned:
                 problems.append(f"new {table} row {key}")
     return problems
+
+
+def outside_alert(row: tuple[Any, ...]) -> bool:
+    return any(
+        isinstance(value, str) and (value.startswith("/seller/trade") or value == "/seller/members")
+        for value in row
+    )
 
 
 def changes(actor: Actor, before: Snapshot, after: Snapshot) -> list[str]:
@@ -813,6 +901,35 @@ class LeakSuite:
                 {"id": UUID(world.dead_job_id), "now": now},
             )
 
+    async def plant_engagement(self, world: World) -> None:
+        now = SystemClock().now()
+        ids = {name: UUID(world.engaged[name]) for name in PLANTED_IDS}
+        values = {
+            **ids,
+            "store": world.victim.store.id,
+            "member": world.victim.member.user_id,
+            "secret": world.planted,
+            "later": now + timedelta(days=3),
+            "now": now,
+        }
+        statements = (
+            "INSERT INTO engagement.product_requests (id, store_id, user_id, what, quantity, "
+            "status, created_at, updated_at) VALUES "
+            "(:request_id, :store, :member, :secret, 1, 'open', :now, :now)",
+            "INSERT INTO engagement.visits (id, store_id, user_id, starts_at, party_size, note, "
+            "status, created_at, updated_at) VALUES "
+            "(:visit_id, :store, :member, :later, 2, :secret, 'requested', :now, :now)",
+            "INSERT INTO engagement.pickup_orders (id, store_id, user_id, status, total_paise, "
+            "note, created_at, updated_at) VALUES "
+            "(:pickup_id, :store, :member, 'placed', 100, :secret, :now, :now)",
+            "INSERT INTO notifications.notifications (id, user_id, kind, title, link) VALUES "
+            "(:notification_id, :member, 'leak.suite', :secret, '/account')",
+        )
+        async with self.engine.begin() as connection:
+            await connection.execute(text("SELECT set_config('app.role', 'system', true)"))
+            for statement in statements:
+                await connection.execute(text(statement), values)
+
     async def store_images(self, world: World) -> None:
         store = self.api.app.state.images.store
         for tenant in (world.victim, world.foreign):
@@ -857,6 +974,8 @@ class LeakSuite:
             await self.second_image(world)
         if "{job_id}" in case.path:
             await self.bury_a_job(world)
+        if any(marker in case.path for marker in PLANTED_MARKERS):
+            await self.plant_engagement(world)
 
     async def run(self, cases: Iterable[RouteCase]) -> SuiteResult:
         result = SuiteResult(list(cases), len(self.states))

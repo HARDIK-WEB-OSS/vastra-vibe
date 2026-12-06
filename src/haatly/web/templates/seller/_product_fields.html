@@ -10,5 +10,5 @@
       {% for name in FABRICS %}<option value="{{ name }}"{% if values.get("fabric") == name %} selected{% endif %}>{{ name | capitalize }}</option>{% endfor %}
     </select>
   </div>
-  {{ ui.select("visibility", "Who can see it", [("public", "Everyone"), ("members", "Members only")], values.get("visibility", "public")) }}
+  {{ ui.select("visibility", "Who can see this product", [("public", "Everyone (prices follow your store setting)"), ("members", "Members only (hidden from everyone else)")], values.get("visibility", "public")) }}
 </div>

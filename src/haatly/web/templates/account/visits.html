@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Store visits{% endblock %}
+{% block main %}
+{{ ui.section_title("Store visits", "Visits you booked. Times are India time.") }}
+{{ ui.error(error) }}
+{% if items %}
+<ul class="space-y-3">
+  {% for item in items %}
+  <li class="card p-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p class="font-bold text-ink">{{ item.store_name }}</p>
+        <p class="text-sm text-gray-700">{{ item.starts_at | when }} · {{ item.party_size }} {{ "person" if item.party_size == 1 else "people" }}</p>
+        {% if item.note %}<p class="mt-1 text-sm">{{ item.note }}</p>{% endif %}
+      </div>
+      {{ ui.status_badge(item.status) }}
+    </div>
+    {% if item.reply %}<p class="mt-3 rounded-md bg-brand-50 p-3 text-sm"><span class="font-semibold">The store says:</span> {{ item.reply }}</p>{% endif %}
+    <div class="mt-3 flex flex-wrap gap-2">
+      {% if item.status == "rescheduled" %}{{ ui.post_button("/account/visits/" ~ item.id ~ "/accept", "Accept the new time", form_key, "btn-primary min-h-9") }}{% endif %}
+      {% if item.status in ("requested", "rescheduled", "confirmed") %}{{ ui.post_button("/account/visits/" ~ item.id ~ "/cancel", "Cancel visit", form_key, "btn-ghost min-h-9", "Cancel this visit?") }}{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No visits booked", "Open a store you belong to and choose “Book a visit”.", "/account/memberships", "Your stores") }}
+{% endif %}
+{% endblock %}

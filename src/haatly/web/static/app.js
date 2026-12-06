@@ -88,8 +88,8 @@
     }
   }
 
-  function uploadOne(productId, file) {
-    return fetch("/v1/seller/products/" + productId + "/images", {
+  function uploadOne(url, file) {
+    return fetch(url, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": file.type || "application/octet-stream" },
@@ -103,7 +103,8 @@
       return;
     }
     var input = box.querySelector("input[type=file]");
-    var productId = box.getAttribute("data-product-id");
+    var url = box.getAttribute("data-upload-url") ||
+      "/v1/seller/products/" + box.getAttribute("data-product-id") + "/images";
     input.addEventListener("change", function () {
       var files = Array.prototype.slice.call(input.files);
       var done = 0;
@@ -111,7 +112,7 @@
       say(box, "Uploading " + files.length + " photo(s)…");
       files.reduce(function (chain, file) {
         return chain.then(function () {
-          return uploadOne(productId, file).then(function (response) {
+          return uploadOne(url, file).then(function (response) {
             if (response.ok) {
               done += 1;
             } else {

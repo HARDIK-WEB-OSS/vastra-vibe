@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Book a visit to {{ store.name }}{% endblock %}
+{% block main %}
+<div class="mx-auto max-w-lg">
+  {{ ui.section_title("Book a visit to " ~ store.name, "Pick a day and time. The store confirms it or suggests another time.") }}
+  {{ ui.error(error) }}
+  {% include "shop/_members_gate.html" %}
+  {% if member %}
+  {% if store.opening_hours %}<p class="mb-3 text-sm text-gray-700">Opening hours: {{ store.opening_hours }}</p>{% endif %}
+  <form method="post" action="/s/{{ store.slug }}/visit" class="card space-y-4 p-4">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="f-day" class="label">Day</label>
+        <input id="f-day" name="day" type="date" min="{{ today }}" max="{{ last_day }}" required class="field">
+      </div>
+      <div>
+        <label for="f-slot" class="label">Time</label>
+        <select id="f-slot" name="slot" class="field" required>
+          {% for slot in slots %}<option value="{{ slot }}"{% if slot == "11:00" %} selected{% endif %}>{{ slot }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    {{ ui.field("party_size", "How many people", value=1, type="number") }}
+    {{ ui.textarea("note", "What would you like to see? (optional)", rows=3, maxlength=500) }}
+    <button class="btn-primary w-full">Request visit</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

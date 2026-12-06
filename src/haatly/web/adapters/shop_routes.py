@@ -1,4 +1,5 @@
 import hashlib
+import re
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +16,7 @@ BROWSE_KEYS = ("q", "fabric", "size", "colour", "store", "sort", "after")
 SIZES = ("XS", "S", "M", "L", "XL", "XXL", "Free size")
 NEAR_KM = 25
 router = APIRouter(include_in_schema=False)
+PIN_SHAPE = re.compile(r"[1-9][0-9]{5}")
 commerce = APIRouter(include_in_schema=False)
 
 
@@ -72,14 +74,51 @@ async def home(request: Request, visit: VisitDep) -> Response:
     return html(request, "shop/home.html", visit.page(arrivals=arrivals["items"], nearby=nearby))
 
 
+STORE_KIND_FILTERS = (
+    ("", "All types"),
+    ("retailer", "Retailers"),
+    ("wholesaler", "Wholesalers"),
+    ("manufacturer", "Manufacturers"),
+)
+RADII = (5, 10, 25, 50)
+
+
+@router.get("/stores")
+async def find_stores(request: Request, visit: VisitDep) -> Response:
+    kind = request.query_params.get("kind", "")
+    kind = kind if kind in {value for value, _ in STORE_KIND_FILTERS} else ""
+    q = request.query_params.get("q", "").strip()[:80]
+    radius = request.query_params.get("radius", "")
+    radius_km = int(radius) if radius.isdigit() and int(radius) in RADII else 25
+    stores: list[dict[str, Any]] = []
+    by_distance = visit.pin is not None and not q
+    if by_distance:
+        params = {"pin_code": visit.pin, "radius_km": radius_km, "kind": kind}
+        stores = await visit.api.maybe("/discover/stores", params) or []
+    if not by_distance or not stores:
+        stores = await visit.api.maybe("/stores", {"kind": kind, "q": q}) or []
+        by_distance = False
+    context = visit.page(
+        stores=stores,
+        kind=kind,
+        q=q,
+        radius_km=radius_km,
+        radii=[(str(r), f"Within {r} km") for r in RADII],
+        kinds=STORE_KIND_FILTERS,
+        by_distance=by_distance,
+    )
+    return html(request, "shop/stores.html", context)
+
+
 @router.post("/pin")
 async def set_pin(request: Request, visit: VisitDep) -> Response:
     form = await form_of(request)
-    pin = form.get("pin_code")
+    pin = (form.get("pin_code") or "").strip()
     back = safe_next(form.get("next"))
-    if await visit.api.maybe(f"/pin-codes/{pin}") is None:
-        return redirect(back)
-    response = redirect(back, flash="saved")
+    if not PIN_SHAPE.fullmatch(pin):
+        return redirect(back, flash="pin_invalid")
+    known = await visit.api.maybe(f"/pin-codes/{pin}") is not None
+    response = redirect(back, flash="pin_saved" if known else "pin_unknown")
     response.set_cookie(PIN_COOKIE, pin, max_age=ONE_YEAR, path="/", samesite="lax", secure=True)
     return response
 
@@ -115,10 +154,21 @@ async def product_page(product_id: UUID, request: Request, visit: VisitDep) -> R
         variants = [("variant", v["id"]) for v in product["variants"]]
         states = await visit.api.maybe("/stock-states", variants) or {}
     wished = False
+    member = False
     if visit.signed_in:
         wishlist = await visit.api.maybe("/me/wishlist") or []
         wished = any(item["product_id"] == str(product_id) for item in wishlist)
-    context = visit.page(product=product, images=images, store=store, states=states, wished=wished)
+        mine = await visit.api.every_or_none("/me/memberships")
+        member = any(m["store_id"] == product["store_id"] and m["status"] == "active" for m in mine)
+    context = visit.page(
+        product=product,
+        images=images,
+        store=store,
+        states=states,
+        wished=wished,
+        member=member,
+        pickup_error=request.query_params.get("pickup_error", ""),
+    )
     return html(request, "shop/product.html", context)
 
 
@@ -160,7 +210,8 @@ async def store_page(slug: str, request: Request, visit: VisitDep) -> Response:
     if visit.signed_in:
         mine = await visit.api.every_or_none("/me/memberships")
         membership = next((m for m in mine if m["store_id"] == store["id"]), None)
-    context = visit.page(store=store, page=page, membership=membership)
+    photos = await visit.api.maybe(f"/stores/{store['id']}/photos") or []
+    context = visit.page(store=store, page=page, membership=membership, photos=photos)
     return html(request, "shop/store.html", context)
 
 

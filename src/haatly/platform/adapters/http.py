@@ -1,12 +1,13 @@
 import logging
 import secrets
 from collections.abc import Callable, Collection
+from html import escape as html_escape
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import AfterValidator, BeforeValidator, ConfigDict, StringConstraints
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
@@ -176,5 +177,27 @@ class OriginCheckMiddleware:
             await self.app(scope, receive, send)
             return
         request = Request(scope)
-        response = error_response(request, 403, "origin_not_allowed", "cross-site request refused")
+        response: Response
+        if scope["path"].startswith("/v1") or "text/html" not in request.headers.get("accept", ""):
+            response = error_response(
+                request, 403, "origin_not_allowed", "cross-site request refused"
+            )
+        else:
+            response = HTMLResponse(wrong_address_page(self.allowed_origin), status_code=403)
         await response(scope, receive, send)
+
+
+def wrong_address_page(origin: str) -> str:
+    link = html_escape(origin + "/login")
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<title>Open Haatly at its own address</title></head>"
+        '<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:3rem auto;'
+        'padding:0 1rem;line-height:1.5">'
+        "<h1>Open Haatly at its own address</h1>"
+        "<p>This form was sent from a different address than Haatly's, so it was refused "
+        "to keep your account safe. Nothing was changed.</p>"
+        f'<p><a href="{link}">Go to {html_escape(origin)}</a> and try again.</p>'
+        "</body></html>"
+    )

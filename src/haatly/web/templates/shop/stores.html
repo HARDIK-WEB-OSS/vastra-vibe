@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Find stores{% endblock %}
+{% block main %}
+{% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
+{{ ui.section_title("Find stores", "Retailers, wholesalers and manufacturers on Haatly. Join a store to see its members-only products and prices.") }}
+<form method="get" action="/stores" class="card mb-6 grid gap-4 p-4 sm:grid-cols-4 sm:items-end">
+  {{ ui.select("kind", "Type of store", kinds, kind) }}
+  {% if visit.pin %}
+  {{ ui.select("radius", "Distance from " ~ visit.pin, radii, radius_km | string) }}
+  {% endif %}
+  {{ ui.field("q", "Name or town", value=q, maxlength=80) }}
+  <button class="btn-primary">Show stores</button>
+</form>
+{% if not visit.pin %}
+<p class="mb-4 text-sm text-gray-700">Want stores sorted by distance? <a class="link" href="/#pin-hero">Enter your PIN code</a>.</p>
+{% elif not by_distance and not q %}
+<p class="mb-4 text-sm text-gray-700">No matching store within {{ radius_km }} km of {{ visit.pin }} has set its location yet, so here are all matching stores.</p>
+{% endif %}
+{% if stores %}
+<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  {% for store in stores %}
+  <li>
+    <a href="/s/{{ store.slug }}" class="card block h-full p-4 hover:border-brand-700">
+      <p class="font-bold text-ink">{{ store.name }}</p>
+      <p class="mt-1 flex flex-wrap gap-1">{% for k in store.kinds %}<span class="badge bg-brand-50 text-brand-800">{{ kind_names.get(k, k) }}</span>{% endfor %}</p>
+      <p class="mt-2 text-sm text-gray-700">{% if store.distance_km is defined %}{{ "%.1f" | format(store.distance_km) }} km away{% if store.city %} · {% endif %}{% endif %}{{ store.city }}</p>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No stores found", "Try another type or clear the search.") }}
+{% endif %}
+{% endblock %}

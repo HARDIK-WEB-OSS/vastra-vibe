@@ -32,7 +32,7 @@
     <li class="w-56 shrink-0">
       <a href="/s/{{ store.slug }}" class="card block p-4 hover:border-brand-700">
         <p class="truncate font-bold text-ink">{{ store.name }}</p>
-        <p class="mt-1 text-sm text-gray-700">{{ "%.1f" | format(store.distance_km) }} km away</p>
+        <p class="mt-1 text-sm text-gray-700">{{ "%.1f" | format(store.distance_km) }} km away{% if store.city %} · {{ store.city }}{% endif %}</p>
       </a>
     </li>
     {% endfor %}
@@ -42,6 +42,7 @@
   {% else %}
   <p class="text-sm text-gray-700">Enter your PIN code above to see stores around you.</p>
   {% endif %}
+  <p class="mt-3"><a class="link" href="/stores">See all stores, by type and distance</a></p>
 </section>
 
 <section class="mt-10" aria-labelledby="new-title">

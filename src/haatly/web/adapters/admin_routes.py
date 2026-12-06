@@ -44,7 +44,10 @@ async def stores(request: Request, visit: VisitDep) -> Response:
     wanted = request.query_params.get("status", "pending")
     wanted = wanted if wanted in STATUSES else "pending"
     page = await visit.api.get("/admin/stores", {"status": wanted, "limit": 100})
-    context = admin_page(visit, "/admin", page=page, wanted=wanted, statuses=STATUSES)
+    overview = await visit.api.maybe("/admin/overview") or {}
+    context = admin_page(
+        visit, "/admin", page=page, wanted=wanted, statuses=STATUSES, overview=overview
+    )
     return html(request, "admin/stores.html", context)
 
 

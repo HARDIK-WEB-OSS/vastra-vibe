@@ -1,0 +1,68 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Trade with stores{% endblock %}
+{% block panel %}
+{% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
+{{ ui.section_title("Trade with other stores", "Find wholesalers, manufacturers and retailers, connect, ask about rates and minimum quantities, and place bulk orders.") }}
+{% include "seller/_trade_tabs.html" %}
+{{ ui.error(error) }}
+{% if incoming %}
+<section class="card mb-6 p-4" aria-labelledby="incoming-title">
+  <h2 id="incoming-title" class="text-sm font-bold uppercase tracking-wide">Connection requests</h2>
+  <ul class="mt-3 space-y-3">
+    {% for item in incoming %}
+    <li class="flex flex-wrap items-center justify-between gap-3">
+      <div><a class="font-semibold text-ink underline" href="/seller/trade/stores/{{ item.from_store_id }}">{{ item.other_name }}</a>{% if item.note %}<p class="text-sm text-gray-700">“{{ item.note }}”</p>{% endif %}</div>
+      <div class="flex gap-2">
+        {{ ui.post_button("/seller/trade/connections/" ~ item.id ~ "/accept", "Accept", form_key, "btn-primary min-h-9") }}
+        {{ ui.post_button("/seller/trade/connections/" ~ item.id ~ "/decline", "Decline", form_key, "btn-ghost min-h-9") }}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if connected %}
+<section class="card mb-6 p-4" aria-labelledby="connected-title">
+  <h2 id="connected-title" class="text-sm font-bold uppercase tracking-wide">Your connections</h2>
+  <ul class="mt-3 flex flex-wrap gap-2">
+    {% for item in connected %}
+    <li><a class="chip" href="/seller/trade/stores/{{ item.to_store_id if item.from_store_id == store.id else item.from_store_id }}">{{ item.other_name }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section aria-labelledby="find-title">
+  <h2 id="find-title" class="mb-3 text-sm font-bold uppercase tracking-wide">Find stores</h2>
+  <form method="get" action="/seller/trade" class="card mb-4 grid gap-3 p-4 sm:grid-cols-3 sm:items-end">
+    {{ ui.select("kind", "Type", kinds, kind) }}
+    {{ ui.field("q", "Name or town", value=q, maxlength=80) }}
+    <button class="btn-primary">Search</button>
+  </form>
+  {% if stores %}
+  <ul class="grid gap-3 lg:grid-cols-2">
+    {% for item in stores %}
+    {% set state = states.get(item.id, "") %}
+    <li class="card flex items-start justify-between gap-3 p-4">
+      <div>
+        <a class="font-bold text-ink underline" href="/seller/trade/stores/{{ item.id }}">{{ item.name }}</a>
+        <p class="mt-1 flex flex-wrap gap-1">{% for k in item.kinds %}<span class="badge bg-brand-50 text-brand-800">{{ kind_names.get(k, k) }}</span>{% endfor %}</p>
+        {% if item.city %}<p class="mt-1 text-sm text-gray-700">{{ item.city }}</p>{% endif %}
+      </div>
+      <div class="shrink-0 text-sm">
+        {% if state == "accepted" %}<span class="badge bg-green-100 text-green-900">Connected</span>
+        {% elif state == "sent" %}<span class="badge bg-amber-100 text-amber-900">Request sent</span>
+        {% elif state == "incoming" %}<span class="badge bg-blue-100 text-blue-900">Wants to connect</span>
+        {% elif state == "declined" %}<span class="badge bg-gray-200 text-gray-900">Declined</span>
+        {% else %}
+        <form method="post" action="/seller/trade/stores/{{ item.id }}/connect"><input type="hidden" name="back" value="/seller/trade"><button class="btn-outline min-h-9">Connect</button></form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  {{ ui.empty("No stores found", "Try another type or clear the search.") }}
+  {% endif %}
+</section>
+{% endblock %}

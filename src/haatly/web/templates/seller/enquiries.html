@@ -1,0 +1,16 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Enquiries{% endblock %}
+{% block panel %}
+{{ ui.section_title("Enquiries", "Conversations with other stores about products, rates and minimum quantities.") }}
+{% include "seller/_trade_tabs.html" %}
+{% if items %}
+<ul class="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
+  {% for item in items %}
+  <li><a class="block p-4 hover:bg-gray-50" href="/seller/trade/enquiries/{{ item.id }}"><span class="font-semibold text-ink">{{ item.subject }}</span><span class="block text-sm text-gray-700">{{ "To" if item.from_store_id == store.id else "From" }} {{ item.other_name }} · {{ item.updated_at | when }}</span></a></li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No enquiries yet", "Open a store from Find and connect and send an enquiry.", "/seller/trade", "Find stores") }}
+{% endif %}
+{% endblock %}

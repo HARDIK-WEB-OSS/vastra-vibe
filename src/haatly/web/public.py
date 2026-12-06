@@ -7,9 +7,11 @@ from haatly.web.adapters import (
     account_routes,
     admin_routes,
     dev_routes,
+    engagement_routes,
     pwa_routes,
     seller_routes,
     shop_routes,
+    trade_routes,
 )
 from haatly.web.adapters.context import SignInRequiredError, Visit
 from haatly.web.adapters.forms import FormTooLargeError
@@ -22,6 +24,8 @@ CORE_PAGES = (
     account_routes.router,
     shop_routes.router,
     seller_routes.router,
+    engagement_routes.router,
+    trade_routes.router,
     admin_routes.router,
 )
 COMMERCE_PAGES = (shop_routes.commerce, seller_routes.commerce, admin_routes.commerce)

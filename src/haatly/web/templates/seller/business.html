@@ -1,0 +1,72 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}{{ profile.name }}{% endblock %}
+{% block panel %}
+{% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
+{% include "seller/_trade_tabs.html" %}
+{{ ui.error(error) }}
+<section class="card mb-6 overflow-hidden">
+  {% if photos %}<img src="{{ photos[0].urls['1280'] }}" alt="{{ profile.name }}" class="h-48 w-full object-cover">{% endif %}
+  <div class="p-4">
+    <div class="flex flex-wrap items-center gap-2">
+      <h1 class="text-xl font-bold text-ink">{{ profile.name }}</h1>
+      {% for k in profile.kinds %}<span class="badge bg-brand-50 text-brand-800">{{ kind_names.get(k, k) }}</span>{% endfor %}
+      {% if state == "accepted" %}<span class="badge bg-green-100 text-green-900">Connected</span>{% elif state == "sent" %}<span class="badge bg-amber-100 text-amber-900">Request sent</span>{% elif state == "incoming" %}<span class="badge bg-blue-100 text-blue-900">Wants to connect: answer on the Trade page</span>{% endif %}
+    </div>
+    {% if profile.description and profile.description != profile.name %}<p class="mt-2 whitespace-pre-line text-sm">{{ profile.description }}</p>{% endif %}
+    <dl class="mt-3 grid gap-1 text-sm sm:grid-cols-2">
+      {% if profile.address_line or profile.city %}<div><dt class="inline font-semibold">Address:</dt> <dd class="inline">{{ [profile.address_line, profile.city] | select | join(", ") }}</dd></div>{% endif %}
+      {% if profile.phone %}<div><dt class="inline font-semibold">Phone:</dt> <dd class="inline"><a class="link" href="tel:+91{{ profile.phone }}">{{ profile.phone }}</a></dd></div>{% endif %}
+      {% if profile.opening_hours %}<div><dt class="inline font-semibold">Hours:</dt> <dd class="inline">{{ profile.opening_hours }}</dd></div>{% endif %}
+      {% if profile.min_order_note %}<div><dt class="inline font-semibold">Minimum order:</dt> <dd class="inline">{{ profile.min_order_note }}</dd></div>{% endif %}
+    </dl>
+    <p class="mt-3 text-sm"><a class="link" href="/s/{{ profile.slug }}">See their shop page</a></p>
+  </div>
+</section>
+
+{% if not state or state == "declined" %}
+<form method="post" action="/seller/trade/stores/{{ profile.id }}/connect" class="card mb-6 space-y-3 p-4">
+  <h2 class="text-sm font-bold uppercase tracking-wide">Connect</h2>
+  <p class="text-sm text-gray-700">Once they accept, you see their wholesale prices and minimum quantities and can place bulk orders.</p>
+  {{ ui.field("note", "Introduce your store (optional)", maxlength=300) }}
+  <button class="btn-primary">Send connection request</button>
+</form>
+{% endif %}
+
+{% if state == "accepted" %}
+<section class="card mb-6 p-4" aria-labelledby="terms-title">
+  <h2 id="terms-title" class="text-sm font-bold uppercase tracking-wide">Wholesale catalogue</h2>
+  {% if terms %}
+  <form method="post" action="/seller/trade/stores/{{ profile.id }}/order" class="mt-3 space-y-3">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-gray-700"><th class="py-2">Product</th><th>Wholesale price</th><th>Minimum</th><th class="w-28">Quantity</th></tr></thead>
+        <tbody>
+          {% for t in terms %}
+          <tr class="border-t border-gray-100">
+            <td class="py-2">{{ t.title }} · {{ t.label }}</td>
+            <td>{{ t.price_paise | rupees }}</td>
+            <td>{{ t.min_quantity }} pcs</td>
+            <td><label class="sr-only" for="qty-{{ t.variant_id }}">Quantity of {{ t.title }} {{ t.label }}</label><input id="qty-{{ t.variant_id }}" name="qty-{{ t.variant_id }}" type="number" min="0" placeholder="0" class="field py-1.5"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ ui.field("note", "Note (delivery or pickup, dates)", maxlength=1000) }}
+    <button class="btn-primary">Place bulk order</button>
+  </form>
+  {% else %}
+  <p class="mt-2 text-sm text-gray-700">This store has not listed wholesale prices yet. Send them an enquiry below.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="post" action="/seller/trade/stores/{{ profile.id }}/enquire" class="card space-y-3 p-4">
+  <h2 class="text-sm font-bold uppercase tracking-wide">Send an enquiry</h2>
+  <p class="text-sm text-gray-700">Ask about products, rates and minimum quantities. You do not need to be connected.</p>
+  {{ ui.field("subject", "Subject", required=True, maxlength=200) }}
+  {{ ui.textarea("body", "Message", required=True, rows=3, maxlength=2000) }}
+  <button class="btn-outline">Send enquiry</button>
+</form>
+{% endblock %}

@@ -2,28 +2,86 @@
 {% import "ui.html" as ui %}
 {% block title %}Store settings{% endblock %}
 {% block panel %}
-{{ ui.section_title("Store settings") }}
-{{ ui.error({"location": "Check the PIN code.", "": ""}.get(error, "Check the details and try again." if error else "")) }}
-<div class="grid gap-6 xl:grid-cols-2">
-  <form method="post" action="/seller/store" class="card space-y-4 p-4">
-    <h2 class="text-sm font-bold uppercase tracking-wide">Profile</h2>
-    {{ ui.field("name", "Store name", value=store.name, required=True, maxlength=80) }}
-    {{ ui.textarea("description", "About your store", value=store.description, rows=4, maxlength=2000) }}
-    {{ ui.select("price_visibility", "Who sees prices", [("public", "Everyone"), ("members", "Members only")], store.price_visibility) }}
-    <label class="flex items-center gap-3 text-sm"><input type="checkbox" name="is_published" class="h-5 w-5 accent-brand-700"{% if store.is_published %} checked{% endif %}> Published (buyers can find the store once it is approved)</label>
-    <button class="btn-primary">Save profile</button>
-  </form>
-  <div class="space-y-6">
-    <form method="post" action="/seller/store/location" class="card space-y-4 p-4">
-      <h2 class="text-sm font-bold uppercase tracking-wide">Location and delivery area</h2>
-      {{ ui.field("pin_code", "Store PIN code", value=location.pin_code if location else "", required=True, inputmode="numeric", maxlength=6) }}
-      {{ ui.field("delivery_radius_km", "Delivery radius (km)", value=location.delivery_radius_km if location else 10, type="number", required=True) }}
-      <button class="btn-primary">Save location</button>
-    </form>
-    <section class="card p-4 text-sm">
-      <h2 class="font-bold uppercase tracking-wide">Platform fee</h2>
-      <p class="mt-2">{{ "%.2f" | format(store.platform_fee_bps / 100) }}% of each order. Set by Haatly.</p>
+{{ ui.section_title("Store settings", "Everything buyers and other stores see about your store. Save once at the bottom.") }}
+{{ ui.error({"location": "That PIN code is not one we know. Check it and save again.", "validation_error": "Check the highlighted details: phone is a 10-digit mobile number, up to 8 benefits.", "": ""}.get(error, "Check the details and try again." if error else "")) }}
+
+<section id="photos" class="card mb-6 p-4" aria-labelledby="photos-title">
+  <h2 id="photos-title" class="text-sm font-bold uppercase tracking-wide">Store photos</h2>
+  <p class="mt-1 text-xs text-gray-700">Your shop front, counter and best pieces. JPEG, PNG or WebP up to 5 MB. Up to 8 photos; the first is the cover.</p>
+  {% if photos %}
+  <ul class="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+    {% for photo in photos %}
+    <li class="space-y-1">
+      <img src="{{ photo.urls['320'] }}" alt="Store photo {{ loop.index }}" class="aspect-[4/3] w-full rounded object-cover" loading="lazy">
+      <form method="post" action="/seller/store/photos/{{ photo.id }}/delete"><button class="btn-ghost min-h-9 w-full px-2 text-red-800" aria-label="Delete store photo {{ loop.index }}" data-confirm="Delete this photo?">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if photos | length < 8 %}
+  <div class="mt-4" data-uploader data-upload-url="/v1/seller/store/photos">
+    <label for="store-photo-input" class="label">Add photos</label>
+    <input id="store-photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-brand-800">
+    <p class="mt-2 text-sm text-gray-700" role="status" aria-live="polite" data-upload-status></p>
+  </div>
+  {% endif %}
+</section>
+
+<form method="post" action="/seller/store" class="space-y-6">
+  <div class="grid gap-6 xl:grid-cols-2">
+    <section class="card space-y-4 p-4" aria-labelledby="basics-title">
+      <h2 id="basics-title" class="text-sm font-bold uppercase tracking-wide">About your store</h2>
+      {{ ui.field("name", "Store name", value=store.name, required=True, maxlength=80) }}
+      <fieldset>
+        <legend class="label">What kind of business is it? (pick all that apply)</legend>
+        <div class="mt-1 grid gap-2 sm:grid-cols-3">
+          {% for value, label, hint in kinds %}
+          <label class="flex items-start gap-2 rounded-md border border-gray-200 p-3 text-sm">
+            <input type="checkbox" name="kinds" value="{{ value }}" class="mt-0.5 h-5 w-5 accent-brand-700"{% if value in store.kinds %} checked{% endif %}>
+            <span><strong>{{ label }}</strong><br><span class="text-xs text-gray-700">{{ hint }}</span></span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {{ ui.textarea("description", "About your store", value=store.description, rows=4, maxlength=2000) }}
+    </section>
+
+    <section class="card space-y-4 p-4" aria-labelledby="address-title">
+      <h2 id="address-title" class="text-sm font-bold uppercase tracking-wide">Address and contact</h2>
+      {{ ui.field("address_line", "Shop address (building, street, area)", value=store.address_line, maxlength=300, autocomplete="street-address") }}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {{ ui.field("city", "Town or city", value=store.city, maxlength=80, autocomplete="address-level2") }}
+        {{ ui.field("pin_code", "PIN code", value=location.pin_code if location else "", inputmode="numeric", maxlength=6, pattern="[1-9][0-9]{5}") }}
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {{ ui.field("phone", "Shop phone (10-digit mobile, optional)", value=store.phone, inputmode="tel", maxlength=14, autocomplete="tel") }}
+        {{ ui.field("delivery_radius_km", "Delivery radius (km)", value=location.delivery_radius_km if location else 10, type="number") }}
+      </div>
+      {{ ui.field("opening_hours", "Opening hours", value=store.opening_hours, maxlength=200, hint="For example: Mon–Sat 10 am – 8 pm, Sunday closed") }}
+    </section>
+
+    <section class="card space-y-4 p-4" aria-labelledby="benefits-title">
+      <h2 id="benefits-title" class="text-sm font-bold uppercase tracking-wide">What members get</h2>
+      <p class="text-sm text-gray-700">Shown on your store page and in every invitation, so people know why to join. One benefit per line, up to 8.</p>
+      <textarea id="f-benefits" name="benefits" rows="5" class="field" aria-label="Member benefits, one per line" placeholder="See our members-only collection&#10;Wholesale prices on request&#10;Early access to new arrivals">{{ store.benefits | join("\n") }}</textarea>
+    </section>
+
+    <section class="card space-y-4 p-4" aria-labelledby="visibility-title">
+      <h2 id="visibility-title" class="text-sm font-bold uppercase tracking-wide">Prices and visibility</h2>
+      {{ ui.select("price_visibility", "Who sees your prices", [("members", "Members only (recommended)"), ("public", "Everyone")], store.price_visibility) }}
+      <p class="text-xs text-gray-700">To hide a whole product from non-members, open the product and choose “Members only”.</p>
+      <label class="flex items-center gap-3 text-sm"><input type="checkbox" name="is_published" class="h-5 w-5 accent-brand-700"{% if store.is_published %} checked{% endif %}> <span><strong>Published</strong>: people can find your store{% if store.status != "active" %} once it is approved{% endif %}</span></label>
+    </section>
+
+    <section class="card space-y-4 p-4 xl:col-span-2" aria-labelledby="trade-title">
+      <h2 id="trade-title" class="text-sm font-bold uppercase tracking-wide">For other businesses</h2>
+      {{ ui.field("min_order_note", "Minimum order for stores (optional)", value=store.min_order_note, maxlength=300, hint="For example: 10 pieces per design, or ₹20,000 per order") }}
     </section>
   </div>
-</div>
+  <div class="flex flex-wrap items-center gap-3">
+    <button class="btn-primary">Save store settings</button>
+    <a href="/s/{{ store.slug }}" class="btn-outline">See your store page</a>
+    <p class="text-sm text-gray-700">Platform fee: {{ "%.2f" | format(store.platform_fee_bps / 100) }}% of online orders, set by Haatly.</p>
+  </div>
+</form>
 {% endblock %}

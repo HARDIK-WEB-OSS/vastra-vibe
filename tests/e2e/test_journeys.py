@@ -177,8 +177,8 @@ def test_seller_adds_a_product_with_images_and_stock_and_admin_approves(
     row.get_by_role("button", name="Approve").click()
     shot(admin_page, "admin-stores")
     page.goto("/seller/store")
-    page.get_by_label("Published (buyers can find the store once it is approved)").check()
-    page.get_by_role("button", name="Save profile").click()
+    page.locator("input[name=is_published]").check()
+    page.get_by_role("button", name="Save store settings").click()
     expect(page.get_by_text("Saved.")).to_be_visible()
     visitor = new_context(browser, site, mobile=True).new_page()
     visitor.goto(f"/s/{slug}")
@@ -190,11 +190,11 @@ def open_store(page: Page) -> str:
     page.goto("/sell")
     slug = unique("loom")
     page.get_by_label("Store name").fill("Meera Handlooms")
-    page.get_by_label("Store address").fill(slug)
+    page.get_by_label("Web address").fill(slug)
     page.get_by_role("button", name="Open store").click()
     page.wait_for_url("**/seller/store")
-    page.get_by_label("Store PIN code").fill("560001")
-    page.get_by_role("button", name="Save location").click()
+    page.get_by_label("PIN code").fill("560001")
+    page.get_by_role("button", name="Save store settings").click()
     return slug
 
 

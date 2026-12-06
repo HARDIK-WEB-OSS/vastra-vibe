@@ -59,6 +59,8 @@ class NearbyStore:
     name: str
     slug: str
     distance_km: float
+    kinds: tuple[str, ...] = ()
+    city: str = ""
 
 
 @dataclass(frozen=True)

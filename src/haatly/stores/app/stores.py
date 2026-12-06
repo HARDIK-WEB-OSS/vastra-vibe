@@ -19,6 +19,7 @@ from haatly.stores.domain.model import (
     PriceVisibility,
     Store,
     StoreChanges,
+    StoreKind,
     StoreStatus,
     check_slug,
 )
@@ -65,7 +66,13 @@ class Stores:
     auto_approve: bool = False
 
     async def create(
-        self, context: TenantContext, name: str, raw_slug: str, *, owner_verified: bool = False
+        self,
+        context: TenantContext,
+        name: str,
+        raw_slug: str,
+        *,
+        owner_verified: bool = False,
+        kinds: tuple[StoreKind, ...] = (StoreKind.RETAILER,),
     ) -> Store:
         if context.role is ActorRole.ADMIN:
             raise AdminCannotOpenStoreError
@@ -79,8 +86,9 @@ class Stores:
             description="",
             status=StoreStatus.PENDING,
             is_published=False,
-            price_visibility=PriceVisibility.PUBLIC,
+            price_visibility=PriceVisibility.MEMBERS,
             created_at=self.clock.now(),
+            kinds=kinds or (StoreKind.RETAILER,),
         )
         async with self.uow_factory(context) as uow:
             await uow.stores.add(store)

@@ -79,6 +79,26 @@ class SqlImageRepository:
         )
         return int((await self.connection.execute(statement)).scalar_one())
 
+    async def live_store_photo_count(self, store_id: UUID) -> int:
+        statement = select(func.count()).where(
+            product_images.c.store_id == store_id,
+            product_images.c.product_id.is_(None),
+            product_images.c.status != ImageStatus.DELETING.value,
+        )
+        return int((await self.connection.execute(statement)).scalar_one())
+
+    async def store_photos(self, store_id: UUID) -> Sequence[ProductImage]:
+        statement = (
+            select(*IMAGE_COLUMNS)
+            .where(
+                product_images.c.store_id == store_id,
+                product_images.c.product_id.is_(None),
+                product_images.c.status == ImageStatus.READY.value,
+            )
+            .order_by(product_images.c.position, product_images.c.id)
+        )
+        return [image_from_row(row) for row in await self.connection.execute(statement)]
+
     async def for_products(self, product_ids: Sequence[UUID]) -> Sequence[ProductImage]:
         statement = (
             select(*IMAGE_COLUMNS)

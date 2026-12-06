@@ -70,6 +70,7 @@ function Invoke-Down {
 
 function Invoke-Migrate {
     Invoke-Uv @('alembic', 'upgrade', 'head')
+    Invoke-Uv @('python', '-m', 'haatly.discovery.adapters.pin_import')
 }
 
 function Start-ThrowawayDatabase {
@@ -260,10 +261,7 @@ function Test-BodyLimit {
 }
 
 function Invoke-ImportPins {
-    if ($Rest.Count -ne 1) {
-        throw 'usage: ./tasks.ps1 import-pins <path to the data.gov.in pincode CSV>'
-    }
-    Invoke-Uv @('python', '-m', 'haatly.discovery.adapters.pin_import', $Rest[0])
+    Invoke-Uv (@('python', '-m', 'haatly.discovery.adapters.pin_import') + $Rest)
 }
 
 function Invoke-E2e {

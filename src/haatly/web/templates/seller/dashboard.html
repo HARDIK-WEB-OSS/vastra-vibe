@@ -9,9 +9,14 @@
 {% elif store.status == "active" and not store.is_published %}
 <p class="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">Your store is approved. Add products, then publish it in <a href="/seller/store" class="underline">Store settings</a> so buyers can find it.</p>
 {% endif %}
+<h2 class="mb-3 text-sm font-bold uppercase tracking-wide">Needs your attention</h2>
+<div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  {% for href, label, count in [("/seller/pickups", "Pickup orders to handle", attention.get("pickups", 0)), ("/seller/requests", "Product requests to answer", attention.get("requests", 0)), ("/seller/visits", "Visits to confirm", attention.get("visits", 0)), ("/seller/members", "Join requests", pending | length)] %}
+  <a href="{{ href }}" class="card p-4 hover:border-gray-500{% if count %} border-brand-700 bg-brand-50{% endif %}"><p class="text-sm text-gray-700">{{ label }}</p><p class="text-2xl font-bold">{{ count }}</p></a>
+  {% endfor %}
+</div>
 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
   <a href="/seller/products" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Products</p><p class="text-2xl font-bold">{{ products | length }}</p></a>
-  <a href="/seller/members" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Join requests</p><p class="text-2xl font-bold">{{ pending | length }}</p></a>
   {% if visit.checkout %}
   <a href="/seller/orders?status=paid" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Orders to ship</p><p class="text-2xl font-bold">{{ to_ship | length }}</p></a>
   <a href="/seller/stock" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Low stock</p><p class="text-2xl font-bold">{{ low | length }}</p></a>

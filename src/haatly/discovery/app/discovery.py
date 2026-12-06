@@ -98,12 +98,12 @@ class Discovery:
         raise InvalidLocationError("give a PIN code or a point")
 
     async def stores_near(
-        self, context: TenantContext, origin: Origin, radius_km: float
+        self, context: TenantContext, origin: Origin, radius_km: float, kind: str = ""
     ) -> Sequence[NearbyStore]:
         radius_m = check_radius(radius_km)
         async with self.uow_factory(context) as uow:
             point = await self.resolve(uow, origin)
-            return await uow.nearby.stores(point, radius_m, MAX_RESULTS)
+            return await uow.nearby.stores(point, radius_m, MAX_RESULTS, kind)
 
     async def products_near(
         self, context: TenantContext, text: str, origin: Origin, radius_km: float

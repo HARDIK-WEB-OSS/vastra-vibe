@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Ask {{ store.name }} for a product{% endblock %}
+{% block main %}
+<div class="mx-auto max-w-lg">
+  {{ ui.section_title("Ask " ~ store.name ~ " for a product", "Tell the store what you are looking for. They answer with a price, something similar, or an invitation to come and see it.") }}
+  {{ ui.error(error) }}
+  {% include "shop/_members_gate.html" %}
+  {% if member %}
+  <form method="post" action="/s/{{ store.slug }}/request" class="card space-y-4 p-4">
+    {{ ui.field("what", "What are you looking for?", required=True, maxlength=200, hint="For example: red Kanjivaram silk saree with gold border") }}
+    <div class="grid gap-4 sm:grid-cols-3">
+      {{ ui.field("size", "Size (optional)", maxlength=20) }}
+      {{ ui.field("colour", "Colour (optional)", maxlength=40) }}
+      {{ ui.field("quantity", "How many", value=1, type="number") }}
+    </div>
+    {{ ui.field("budget", "Your budget in ₹ (optional)", inputmode="decimal", maxlength=12) }}
+    {{ ui.textarea("details", "Anything else? (optional)", rows=3, maxlength=1000) }}
+    <button class="btn-primary w-full">Send request</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -31,7 +31,7 @@ from haatly.platform.public import (
     examples,
     page_body,
 )
-from haatly.stores.public import SellerContextDep, UserContextDep
+from haatly.stores.public import ContextDep, SellerContextDep, UserContextDep
 
 LabelText = Annotated[str, NulStripped, bounded(100), NonBlank]
 TokenText = Annotated[str, NulStripped, bounded(100), NonBlank]
@@ -194,6 +194,20 @@ async def revoke_invitation(
         return InvitationOut.of(await memberships.revoke(context, invitation_id))
     except MembershipNotFoundError as error:
         raise NOT_FOUND from error
+
+
+class InvitationPreview(BaseModel):
+    store_id: UUID
+
+
+@router.post("/invitations/preview")
+async def preview_invitation(
+    body: InvitationAcceptance, context: ContextDep, memberships: MembershipsDep
+) -> InvitationPreview:
+    try:
+        return InvitationPreview(store_id=await memberships.preview(context, body.token))
+    except InvalidInvitationError as error:
+        raise ApiError(404, "invalid_invitation", "this invitation cannot be used") from error
 
 
 @router.post("/invitations/accept")

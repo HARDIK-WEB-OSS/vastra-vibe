@@ -161,11 +161,19 @@ async def register(body: Registration, request: Request, recovery: RecoveryDep) 
 
 
 @router.post("/auth/verify", status_code=status.HTTP_204_NO_CONTENT)
-async def verify_email(body: TokenIn, recovery: RecoveryDep) -> None:
+async def verify_email(
+    body: TokenIn, request: Request, response: Response, recovery: RecoveryDep
+) -> None:
     try:
-        await recovery.verify(body.token)
+        user_id = await recovery.verify(body.token)
     except InvalidTokenError as error:
         raise BAD_TOKEN from error
+    current = await optional_principal(request)
+    if current is not None and current.user_id == user_id:
+        return
+    principal = Principal(user_id, is_admin=False)
+    token = await accounts_of(request).rotate(principal, presented_token(request) or "")
+    set_session_cookie(response, token)
 
 
 @router.post("/auth/password-reset", status_code=status.HTTP_202_ACCEPTED)

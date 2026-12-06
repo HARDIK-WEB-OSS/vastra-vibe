@@ -105,13 +105,14 @@ class Recovery:
         token = await self.issue(uow, user.id, TokenPurpose.VERIFY, now)
         return verification(user.email, self.origin, token)
 
-    async def verify(self, token: str) -> None:
+    async def verify(self, token: str) -> UUID:
         now = self.clock.now()
         async with self.uow_factory(SYSTEM) as uow:
             user_id = await uow.email_tokens.claim(hash_token(token), TokenPurpose.VERIFY, now)
             if user_id is None:
                 raise InvalidTokenError
             await uow.users.mark_verified(user_id, now)
+        return user_id
 
     async def request_reset(self, raw_email: str, client_ip: str) -> None:
         email = normalize_email(raw_email)

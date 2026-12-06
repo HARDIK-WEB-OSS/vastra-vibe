@@ -1,0 +1,52 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Bulk orders{% endblock %}
+{% macro order_card(order, incoming) %}
+<li class="card p-4">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <p class="font-bold text-ink">Bulk order {{ order.code }} · {{ "from" if incoming else "to" }} {{ order.other_name }}</p>
+      <p class="text-sm text-gray-700">{{ order.created_at | when }}</p>
+      {% if order.note %}<p class="mt-1 text-sm">Note: {{ order.note }}</p>{% endif %}
+    </div>
+    {{ ui.status_badge(order.status) }}
+  </div>
+  <ul class="mt-3 divide-y divide-gray-100 text-sm">
+    {% for line in order.lines %}<li class="flex justify-between gap-3 py-1.5"><span>{{ line.title }} · {{ line.label }} × {{ line.quantity }} @ {{ line.unit_paise | rupees }}</span><span>{{ (line.unit_paise * line.quantity) | rupees }}</span></li>{% endfor %}
+  </ul>
+  <p class="mt-2 flex justify-between border-t border-gray-200 pt-2 font-bold"><span>{{ "Quoted total" if order.status == "quoted" else "Total" }}</span><span>{{ order.total_paise | rupees }}</span></p>
+  {% if order.reply %}<p class="mt-2 rounded-md bg-gray-50 p-2 text-sm">{{ "You said" if incoming else order.other_name ~ " says" }}: {{ order.reply }}</p>{% endif %}
+  <div class="mt-3 flex flex-wrap items-end gap-2">
+    {% if incoming and order.status == "requested" %}
+    <form method="post" action="/seller/trade/orders/{{ order.id }}/accept" class="flex flex-wrap items-end gap-2">
+      <div><label class="label" for="a-{{ order.id }}">Message (optional)</label><input id="a-{{ order.id }}" name="reply" class="field py-2" maxlength="1000"></div>
+      <button class="btn-primary">Accept at listed prices</button>
+    </form>
+    {% endif %}
+    {% if incoming and order.status in ("requested", "quoted") %}
+    <details class="w-full">
+      <summary class="cursor-pointer text-sm font-semibold text-brand-700">Send a quote with a different total</summary>
+      <form method="post" action="/seller/trade/orders/{{ order.id }}/quote" class="mt-2 flex flex-wrap items-end gap-2">
+        <div><label class="label" for="t-{{ order.id }}">New total (₹)</label><input id="t-{{ order.id }}" name="total" inputmode="decimal" required class="field py-2"></div>
+        <div><label class="label" for="r-{{ order.id }}">Message</label><input id="r-{{ order.id }}" name="reply" class="field py-2" maxlength="1000"></div>
+        <button class="btn-outline">Send quote</button>
+      </form>
+    </details>
+    {{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/decline", "Decline", form_key, "btn-ghost min-h-9", "Decline this order?") }}
+    {% endif %}
+    {% if incoming and order.status == "accepted" %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/dispatch", "Mark dispatched", form_key, "btn-primary min-h-9") }}{% endif %}
+    {% if incoming and order.status in ("accepted", "dispatched") %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/complete", "Mark completed", form_key, "btn-outline min-h-9") }}{% endif %}
+    {% if not incoming and order.status == "quoted" %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/accept", "Accept quote", form_key, "btn-primary min-h-9") }}{% endif %}
+    {% if not incoming and order.status in ("requested", "quoted") %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order?") }}{% endif %}
+  </div>
+</li>
+{% endmacro %}
+{% block panel %}
+{{ ui.section_title("Bulk orders", "Orders between stores. Payment and delivery are arranged between you; Haatly takes no payment.") }}
+{% include "seller/_trade_tabs.html" %}
+{{ ui.error(error) }}
+<h2 class="mb-2 text-sm font-bold uppercase tracking-wide">Orders you received</h2>
+{% if incoming %}<ul class="mb-6 space-y-3">{% for order in incoming %}{{ order_card(order, True) }}{% endfor %}</ul>{% else %}<p class="mb-6 text-sm text-gray-700">None yet. Add wholesale prices on your products so connected stores can order.</p>{% endif %}
+<h2 class="mb-2 text-sm font-bold uppercase tracking-wide">Orders you placed</h2>
+{% if outgoing %}<ul class="space-y-3">{% for order in outgoing %}{{ order_card(order, False) }}{% endfor %}</ul>{% else %}<p class="text-sm text-gray-700">None yet. Connect with a wholesaler and order from their catalogue.</p>{% endif %}
+{% endblock %}

@@ -2,7 +2,7 @@
 {% if paise is not none %}
 <span class="font-bold text-ink">{% if from %}<span class="text-xs font-normal text-gray-600">from </span>{% endif %}{{ paise | rupees }}</span>
 {% else %}
-<span class="badge bg-amber-100 text-amber-900">Members only</span>
+<span class="badge bg-amber-100 text-amber-900">Join to see price</span>
 {% endif %}
 {% endmacro %}
 
@@ -65,7 +65,7 @@
 {% endmacro %}
 
 {% macro status_badge(status) %}
-{% set tones = {"paid": "bg-blue-100 text-blue-900", "shipped": "bg-indigo-100 text-indigo-900", "delivered": "bg-green-100 text-green-900", "completed": "bg-green-100 text-green-900", "refunded": "bg-gray-200 text-gray-900", "refund_pending": "bg-amber-100 text-amber-900", "cancelled": "bg-gray-200 text-gray-900", "expired": "bg-gray-200 text-gray-900", "pending_payment": "bg-amber-100 text-amber-900", "return_requested": "bg-amber-100 text-amber-900", "active": "bg-green-100 text-green-900", "pending": "bg-amber-100 text-amber-900", "suspended": "bg-red-100 text-red-900", "requested": "bg-amber-100 text-amber-900", "approved": "bg-blue-100 text-blue-900", "received": "bg-green-100 text-green-900", "rejected": "bg-gray-200 text-gray-900", "blocked": "bg-red-100 text-red-900", "draft": "bg-gray-200 text-gray-900", "archived": "bg-gray-200 text-gray-900"} %}
+{% set tones = {"paid": "bg-blue-100 text-blue-900", "shipped": "bg-indigo-100 text-indigo-900", "delivered": "bg-green-100 text-green-900", "completed": "bg-green-100 text-green-900", "refunded": "bg-gray-200 text-gray-900", "refund_pending": "bg-amber-100 text-amber-900", "cancelled": "bg-gray-200 text-gray-900", "expired": "bg-gray-200 text-gray-900", "pending_payment": "bg-amber-100 text-amber-900", "return_requested": "bg-amber-100 text-amber-900", "active": "bg-green-100 text-green-900", "pending": "bg-amber-100 text-amber-900", "suspended": "bg-red-100 text-red-900", "requested": "bg-amber-100 text-amber-900", "approved": "bg-blue-100 text-blue-900", "received": "bg-green-100 text-green-900", "rejected": "bg-gray-200 text-gray-900", "blocked": "bg-red-100 text-red-900", "draft": "bg-gray-200 text-gray-900", "archived": "bg-gray-200 text-gray-900", "open": "bg-amber-100 text-amber-900", "answered": "bg-blue-100 text-blue-900", "closed": "bg-gray-200 text-gray-900", "withdrawn": "bg-gray-200 text-gray-900", "confirmed": "bg-green-100 text-green-900", "rescheduled": "bg-blue-100 text-blue-900", "declined": "bg-gray-200 text-gray-900", "placed": "bg-amber-100 text-amber-900", "accepted": "bg-blue-100 text-blue-900", "ready": "bg-green-100 text-green-900", "collected": "bg-green-100 text-green-900", "quoted": "bg-blue-100 text-blue-900", "dispatched": "bg-indigo-100 text-indigo-900"} %}
 <span class="badge {{ tones.get(status, 'bg-gray-100 text-gray-900') }}">{{ status | status }}</span>
 {% endmacro %}
 

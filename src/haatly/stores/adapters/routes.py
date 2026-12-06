@@ -1,8 +1,8 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import text
 
 from haatly.identity.public import (
@@ -36,10 +36,23 @@ from haatly.stores.domain.model import (
     PriceVisibility,
     Store,
     StoreChanges,
+    StoreKind,
     StoreStatus,
 )
 
 NameText = Annotated[str, NulStripped, bounded(120), NonBlank]
+
+
+def optional_text(max_length: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, max_length=max_length)
+
+
+LineText = Annotated[str, NulStripped, optional_text(300)]
+CityText = Annotated[str, NulStripped, optional_text(80)]
+HoursText = Annotated[str, NulStripped, optional_text(200)]
+BenefitText = Annotated[str, NulStripped, bounded(120), NonBlank]
+PhoneText = Annotated[str, NulStripped, Field(pattern=r"^([6-9][0-9]{9})?$")]
+KindList = Annotated[list[StoreKind], Field(min_length=1, max_length=3)]
 SlugText = Annotated[str, NulStripped, bounded(50), NonBlank]
 DescriptionText = Annotated[str, NulStripped, bounded(2000), NonBlank]
 
@@ -51,6 +64,7 @@ class NewStore(BaseModel):
     )
     name: NameText
     slug: SlugText
+    kinds: KindList = Field(default_factory=lambda: [StoreKind.RETAILER])
 
 
 class FeeIn(BaseModel):
@@ -74,6 +88,28 @@ class StorePatch(BaseModel):
     description: DescriptionText | None = None
     is_published: bool | None = None
     price_visibility: PriceVisibility | None = None
+    kinds: KindList | None = None
+    address_line: LineText | None = None
+    city: CityText | None = None
+    phone: PhoneText | None = None
+    opening_hours: HoursText | None = None
+    benefits: Annotated[list[BenefitText], Field(max_length=8)] | None = None
+    min_order_note: LineText | None = None
+
+    def changes(self) -> StoreChanges:
+        return StoreChanges(
+            name=self.name,
+            description=self.description,
+            is_published=self.is_published,
+            price_visibility=self.price_visibility,
+            kinds=None if self.kinds is None else tuple(self.kinds),
+            address_line=self.address_line,
+            city=self.city,
+            phone=self.phone,
+            opening_hours=self.opening_hours,
+            benefits=None if self.benefits is None else tuple(self.benefits),
+            min_order_note=self.min_order_note,
+        )
 
 
 class PublicStoreOut(BaseModel):
@@ -81,10 +117,37 @@ class PublicStoreOut(BaseModel):
     name: str
     slug: str
     description: str
+    kinds: list[StoreKind] = Field(default_factory=list)
+    address_line: str = ""
+    city: str = ""
+    phone: str = ""
+    opening_hours: str = ""
+    benefits: list[str] = Field(default_factory=list)
+    min_order_note: str = ""
+    price_visibility: PriceVisibility = PriceVisibility.MEMBERS
+    is_live: bool = True
+
+    @staticmethod
+    def profile(store: Store) -> dict[str, Any]:
+        return {
+            "id": store.id,
+            "name": store.name,
+            "slug": store.slug,
+            "description": store.description,
+            "kinds": list(store.kinds),
+            "address_line": store.address_line,
+            "city": store.city,
+            "phone": store.phone,
+            "opening_hours": store.opening_hours,
+            "benefits": list(store.benefits),
+            "min_order_note": store.min_order_note,
+            "price_visibility": store.price_visibility,
+            "is_live": store.is_live,
+        }
 
     @classmethod
     def of(cls, store: Store) -> "PublicStoreOut":
-        return cls(id=store.id, name=store.name, slug=store.slug, description=store.description)
+        return cls(**cls.profile(store))
 
 
 class StoreOut(PublicStoreOut):
@@ -97,14 +160,10 @@ class StoreOut(PublicStoreOut):
     @classmethod
     def of(cls, store: Store) -> "StoreOut":
         return cls(
-            id=store.id,
-            name=store.name,
-            slug=store.slug,
-            description=store.description,
+            **cls.profile(store),
             owner_user_id=store.owner_user_id,
             status=store.status,
             is_published=store.is_published,
-            price_visibility=store.price_visibility,
             platform_fee_bps=store.platform_fee_bps,
         )
 
@@ -168,7 +227,9 @@ async def create_store(
     if not await request.app.state.recovery.is_verified(context.user_id):
         raise ApiError(403, "email_not_verified", "confirm your email before opening a store")
     try:
-        store = await stores.create(context, body.name, body.slug, owner_verified=True)
+        store = await stores.create(
+            context, body.name, body.slug, owner_verified=True, kinds=tuple(body.kinds)
+        )
     except InvalidSlugError as error:
         raise ApiError(422, "validation_error", "slug is not acceptable") from error
     except SlugTakenError as error:
@@ -181,6 +242,42 @@ async def create_store(
     token = await accounts_of(request).rotate(principal, presented_token(request) or "")
     set_session_cookie(response, token)
     return StoreOut.of(store)
+
+
+DIRECTORY_SEARCH = text("""
+SELECT id, name, slug, kinds, city FROM stores.directory
+WHERE (CAST(:kind AS text) = '' OR CAST(:kind AS text) = ANY(kinds))
+  AND (CAST(:q AS text) = ''
+       OR name ILIKE '%' || CAST(:q AS text) || '%'
+       OR city ILIKE '%' || CAST(:q AS text) || '%')
+ORDER BY name, id
+LIMIT 60
+""")
+
+
+class DirectoryEntry(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    kinds: list[StoreKind]
+    city: str
+
+
+SearchText = Annotated[str, Query(max_length=80)]
+KindFilter = Annotated[StoreKind | Literal[""], Query()]
+
+
+@router.get("/stores")
+async def store_directory(
+    request: Request, context: ContextDep, kind: KindFilter = "", q: SearchText = ""
+) -> list[DirectoryEntry]:
+    needle = q.replace("\\", "").replace("%", "").replace("_", " ").strip()
+    params = {"kind": str(kind), "q": needle}
+    rows = await read_for(request, context, DIRECTORY_SEARCH, params)
+    return [
+        DirectoryEntry(id=row.id, name=row.name, slug=row.slug, kinds=row.kinds, city=row.city)
+        for row in rows
+    ]
 
 
 @router.get("/stores/{store_id}")
@@ -200,11 +297,20 @@ async def own_store(context: SellerContextDep, stores: StoresDep) -> StoreOut:
 async def update_own_store(
     body: StorePatch, context: SellerContextDep, stores: StoresDep
 ) -> StoreOut:
-    changes = StoreChanges(body.name, body.description, body.is_published, body.price_visibility)
+    changes = body.changes()
     try:
         return StoreOut.of(await stores.update_own(context, changes))
     except StoreNotFoundError as error:
         raise NOT_FOUND from error
+
+
+ADMIN_OVERVIEW = text("SELECT metric, amount FROM platform.admin_overview()")
+
+
+@router.get("/admin/overview")
+async def admin_overview(request: Request, context: AdminContextDep) -> dict[str, int]:
+    rows = await read_for(request, context, ADMIN_OVERVIEW, {})
+    return {row.metric: int(row.amount) for row in rows}
 
 
 @router.get("/admin/stores")
@@ -272,16 +378,21 @@ async def delete_account(
 
 
 STORE_BY_SLUG = text("""
-SELECT id, name, slug, description FROM stores.directory WHERE slug = :slug
+SELECT id FROM stores.stores WHERE slug = :slug
 """)
 
 
 @router.get("/store-by-slug/{slug}")
 async def store_by_slug(
-    slug: Annotated[str, Path(max_length=60)], request: Request, context: ContextDep
+    slug: Annotated[str, Path(max_length=60)],
+    request: Request,
+    context: ContextDep,
+    stores: StoresDep,
 ) -> PublicStoreOut:
     rows = await read_for(request, context, STORE_BY_SLUG, {"slug": slug})
     if not rows:
         raise NOT_FOUND
-    row = rows[0]
-    return PublicStoreOut(id=row.id, name=row.name, slug=row.slug, description=row.description)
+    try:
+        return PublicStoreOut.of(await stores.visible(context, rows[0].id))
+    except StoreNotFoundError as error:
+        raise NOT_FOUND from error

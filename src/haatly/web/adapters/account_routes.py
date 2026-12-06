@@ -1,4 +1,5 @@
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Request
@@ -135,7 +136,11 @@ async def verify(request: Request, visit: VisitDep) -> Response:
         await visit.api.write("POST", "/auth/verify", {"token": form.get("token")})
     except ApiFailure:
         return html(request, "account/verify.html", visit.page(token="", result="failed"))
-    return html(request, "account/verify.html", visit.page(token="", result="verified"))
+    pending = request.cookies.get(JOIN_COOKIE, "")
+    target = f"/join?token={quote(pending)}" if pending else "/account"
+    response = redirect(target, flash="email_verified", cookies=visit.api.set_cookies)
+    response.delete_cookie(JOIN_COOKIE, path="/")
+    return response
 
 
 @router.get("/account")
@@ -217,10 +222,32 @@ async def memberships(request: Request, visit: VisitDep) -> Response:
     return html(request, "account/memberships.html", visit.page(entries=stores))
 
 
+JOIN_COOKIE = "haatly_join"
+
+
+async def invited_store(visit: Any, token: str) -> dict[str, Any] | None:
+    if not token:
+        return None
+    try:
+        preview = await visit.api.write("POST", "/invitations/preview", {"token": token})
+    except ApiFailure:
+        return None
+    store: dict[str, Any] | None = await visit.api.maybe(f"/stores/{preview['store_id']}")
+    return store or {"name": "", "benefits": [], "kinds": []}
+
+
 @router.get("/join")
 async def invitation_page(request: Request, visit: VisitDep) -> Response:
     token = request.query_params.get("token", "")
-    return html(request, "account/join.html", visit.page(token=token, error=""))
+    store = await invited_store(visit, token)
+    error = "" if store or not token else "This invitation link is not valid any more."
+    context = visit.page(token=token if store else "", error=error, store=store)
+    response = html(request, "account/join.html", context)
+    if store and not visit.signed_in:
+        response.set_cookie(
+            JOIN_COOKIE, token, max_age=86400, path="/", samesite="lax", secure=True, httponly=True
+        )
+    return response
 
 
 @router.post("/join")
@@ -230,9 +257,11 @@ async def accept_invitation(request: Request, visit: VisitDep) -> Response:
     try:
         await visit.api.write("POST", "/invitations/accept", {"token": form.get("token")})
     except ApiFailure:
-        context = visit.page(token="", error="This invitation is not valid any more.")
+        context = visit.page(token="", error="This invitation is not valid any more.", store=None)
         return html(request, "account/join.html", context, status=400)
-    return redirect("/account/memberships", flash="joined")
+    response = redirect("/account/memberships", flash="joined")
+    response.delete_cookie(JOIN_COOKIE, path="/")
+    return response
 
 
 @router.get("/account/delete")

@@ -108,6 +108,42 @@ class ProductImages:
             await uow.images.add(image)
         return image
 
+    async def upload_store_photo(self, context: TenantContext, data: bytes) -> ProductImage:
+        prepared = await self.processor.prepare(data)
+        image = await self.reserve_store_photo(context, prepared)
+        for width, rendition in prepared.renditions.items():
+            await self.store.put(object_key(image.key, width), rendition, IMAGE_MEDIA_TYPE)
+        async with self.uow_factory(context) as uow:
+            await uow.images.set_status(image.id, ImageStatus.READY, self.clock.now())
+        return replace(image, status=ImageStatus.READY)
+
+    async def reserve_store_photo(
+        self, context: TenantContext, prepared: PreparedImage
+    ) -> ProductImage:
+        store_id = require_store(context)
+        async with self.uow_factory(context) as uow:
+            count = await uow.images.live_store_photo_count(store_id)
+            if count >= MAX_IMAGES_PER_PRODUCT:
+                raise TooManyImagesError
+            image = ProductImage(
+                self.ids.new_id(),
+                store_id,
+                None,
+                self.keys.new_key(),
+                ImageStatus.UPLOADING,
+                count,
+                prepared.width,
+                prepared.height,
+                uploader(context),
+                self.clock.now(),
+            )
+            await uow.images.add(image)
+        return image
+
+    async def store_photos(self, context: TenantContext, store_id: UUID) -> list[ProductImage]:
+        async with self.uow_factory(context) as uow:
+            return list(await uow.images.store_photos(store_id))
+
     async def delete(self, context: TenantContext, image_id: UUID) -> None:
         store_id = require_store(context)
         async with self.uow_factory(context) as uow:

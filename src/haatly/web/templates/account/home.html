@@ -11,6 +11,10 @@
 {% endif %}
 <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
   {% if visit.checkout %}<li><a href="/orders" class="card block p-4 hover:border-gray-500"><strong>Orders</strong><br><span class="text-sm text-gray-700">Track, cancel and return</span></a></li>{% endif %}
+  <li><a href="/account/pickups" class="card block p-4 hover:border-gray-500"><strong>Pickup orders</strong><br><span class="text-sm text-gray-700">Order online, pay at the store</span></a></li>
+  <li><a href="/account/requests" class="card block p-4 hover:border-gray-500"><strong>Product requests</strong><br><span class="text-sm text-gray-700">Things you asked stores for</span></a></li>
+  <li><a href="/account/visits" class="card block p-4 hover:border-gray-500"><strong>Store visits</strong><br><span class="text-sm text-gray-700">Visits you booked</span></a></li>
+  <li><a href="/notifications" class="card block p-4 hover:border-gray-500"><strong>Notifications</strong><br><span class="text-sm text-gray-700">Answers and updates from stores</span></a></li>
   <li><a href="/wishlist" class="card block p-4 hover:border-gray-500"><strong>Wishlist</strong><br><span class="text-sm text-gray-700">Things you saved</span></a></li>
   <li><a href="/account/addresses" class="card block p-4 hover:border-gray-500"><strong>Addresses</strong><br><span class="text-sm text-gray-700">Where we deliver</span></a></li>
   <li><a href="/account/memberships" class="card block p-4 hover:border-gray-500"><strong>Memberships</strong><br><span class="text-sm text-gray-700">Stores you belong to</span></a></li>

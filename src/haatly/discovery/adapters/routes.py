@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -62,10 +62,19 @@ class NearbyStoreOut(BaseModel):
     name: str
     slug: str
     distance_km: float
+    kinds: list[str]
+    city: str
 
     @classmethod
     def of(cls, store: NearbyStore) -> "NearbyStoreOut":
-        return cls(id=store.id, name=store.name, slug=store.slug, distance_km=store.distance_km)
+        return cls(
+            id=store.id,
+            name=store.name,
+            slug=store.slug,
+            distance_km=store.distance_km,
+            kinds=list(store.kinds),
+            city=store.city,
+        )
 
 
 class NearbyProductOut(BaseModel):
@@ -163,8 +172,10 @@ async def discover_stores(
     origin: OriginDep,
     discovery: DiscoveryDep,
     radius_km: Annotated[RadiusKm, Query()] = 10.0,
+    kind: Annotated[Literal["", "retailer", "wholesaler", "manufacturer"], Query()] = "",
 ) -> list[NearbyStoreOut]:
-    stores: Sequence[NearbyStore] = await located(discovery.stores_near(context, origin, radius_km))
+    found = discovery.stores_near(context, origin, radius_km, kind)
+    stores: Sequence[NearbyStore] = await located(found)
     return [NearbyStoreOut.of(store) for store in stores]
 
 

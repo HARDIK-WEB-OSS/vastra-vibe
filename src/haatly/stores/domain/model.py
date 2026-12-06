@@ -24,6 +24,15 @@ class StoreStatus(StrEnum):
     SUSPENDED = "suspended"
 
 
+class StoreKind(StrEnum):
+    WHOLESALER = "wholesaler"
+    RETAILER = "retailer"
+    MANUFACTURER = "manufacturer"
+
+
+MAX_BENEFITS = 8
+
+
 class PriceVisibility(StrEnum):
     PUBLIC = "public"
     MEMBERS = "members"
@@ -41,6 +50,13 @@ class Store:
     price_visibility: PriceVisibility
     created_at: datetime
     platform_fee_bps: int = 0
+    kinds: tuple[StoreKind, ...] = (StoreKind.RETAILER,)
+    address_line: str = ""
+    city: str = ""
+    phone: str = ""
+    opening_hours: str = ""
+    benefits: tuple[str, ...] = ()
+    min_order_note: str = ""
 
     @property
     def is_live(self) -> bool:
@@ -53,6 +69,23 @@ class StoreChanges:
     description: str | None = None
     is_published: bool | None = None
     price_visibility: PriceVisibility | None = None
+    kinds: tuple[StoreKind, ...] | None = None
+    address_line: str | None = None
+    city: str | None = None
+    phone: str | None = None
+    opening_hours: str | None = None
+    benefits: tuple[str, ...] | None = None
+    min_order_note: str | None = None
 
     def values(self) -> dict[str, object]:
-        return {key: value for key, value in vars(self).items() if value is not None}
+        found: dict[str, object] = {}
+        for key, value in vars(self).items():
+            if value is None:
+                continue
+            if key == "kinds":
+                found[key] = sorted({kind.value for kind in value})
+            elif key == "benefits":
+                found[key] = list(value)
+            else:
+                found[key] = value
+        return found

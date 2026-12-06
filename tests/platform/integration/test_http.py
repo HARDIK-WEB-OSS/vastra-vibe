@@ -117,3 +117,13 @@ def test_text_is_stripped_of_nul_and_whitespace(raw: str, kept: str) -> None:
 def test_blank_or_long_text_is_refused(raw: str) -> None:
     with pytest.raises(ValueError, match="text"):
         Note(text=raw)
+
+
+async def test_a_refused_browser_form_gets_a_page_that_links_to_the_real_address(
+    client: httpx.AsyncClient,
+) -> None:
+    headers = {"Origin": "http://127.0.0.1:8000", "Accept": "text/html,*/*"}
+    response = await client.post("/notes", content=b"text=hi", headers=headers)
+    assert response.status_code == 403
+    assert response.headers["content-type"].startswith("text/html")
+    assert f'href="{ORIGIN}/login"' in response.text

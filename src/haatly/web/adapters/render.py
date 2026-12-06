@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
@@ -52,8 +52,17 @@ FLASHES = {
     "joined": "You are now a member of this store.",
     "order_cancelled": "The order is cancelled.",
     "return_requested": "Your return request was sent to the store.",
-    "store_created": "Your store was created. An administrator will review it.",
+    "store_created": "Your store is open. Add your details and products, then publish it.",
+    "store_created_pending": "Your store is created. An administrator will approve it soon.",
+    "email_verified": "Your email is confirmed and you are signed in.",
+    "pin_saved": "PIN code saved. Showing stores around you.",
+    "pin_unknown": "PIN code saved, but we do not know where it is, so distances are not shown.",
+    "pin_invalid": "Enter a 6-digit PIN code that does not start with 0, like 560001.",
     "done": "Done.",
+    "bulk_placed": "Bulk order sent. The store will accept it or send a quote.",
+    "request_sent": "Your request was sent. The store will answer here and in your notifications.",
+    "visit_requested": "Visit requested. The store will confirm it.",
+    "pickup_placed": "Order placed. We will tell you when it is ready; pay when you collect.",
     "uploaded": "Image uploaded.",
 }
 FLASH_COOKIE = "haatly_flash"
@@ -85,8 +94,32 @@ def day(value: str | datetime | None) -> str:
     return moment.strftime("%d %b %Y")
 
 
+INDIA = timezone(timedelta(hours=5, minutes=30))
+
+
+def when(value: str | datetime | None) -> str:
+    if value is None:
+        return ""
+    moment = datetime.fromisoformat(value) if isinstance(value, str) else value
+    local = moment.astimezone(INDIA)
+    return (
+        local.strftime("%a %d %b, %I:%M %p")
+        .replace(" 0", " ")
+        .replace("AM", "am")
+        .replace("PM", "pm")
+    )
+
+
+STATUS_WORDS = {
+    "rescheduled": "New time suggested",
+    "placed": "Waiting for the store",
+    "ready": "Ready to collect",
+    "open": "Waiting for an answer",
+}
+
+
 def status_label(value: str) -> str:
-    return value.replace("_", " ").capitalize()
+    return STATUS_WORDS.get(value) or value.replace("_", " ").capitalize()
 
 
 def with_query(request: Request, **changes: Any) -> str:
@@ -127,6 +160,7 @@ def environment() -> Environment:
     )
     env.filters["rupees"] = rupees
     env.filters["day"] = day
+    env.filters["when"] = when
     env.filters["status"] = status_label
     env.filters["urlquote"] = lambda value: quote(str(value), safe="")
     env.globals["CATEGORIES"] = CATEGORY_NAMES
@@ -151,8 +185,15 @@ def security_headers(policy: tuple[str, ...], private: bool) -> dict[str, str]:
     return headers
 
 
+WARNING_FLASHES = frozenset({"pin_invalid", "pin_unknown", "store_created_pending"})
+
+
 def flash_of(request: Request) -> str | None:
     return FLASHES.get(request.cookies.get(FLASH_COOKIE, ""))
+
+
+def flash_is_warning(request: Request) -> bool:
+    return request.cookies.get(FLASH_COOKIE, "") in WARNING_FLASHES
 
 
 def html(
@@ -164,7 +205,9 @@ def html(
     pay: bool = False,
 ) -> HTMLResponse:
     page = ENV.get_template(template)
-    body = page.render(request=request, flash=flash_of(request), **context)
+    body = page.render(
+        request=request, flash=flash_of(request), flash_warning=flash_is_warning(request), **context
+    )
     headers = security_headers(PAY_POLICY if pay else BASE_POLICY, private=True)
     response = HTMLResponse(body, status_code=status, headers=headers)
     if FLASH_COOKIE in request.cookies:

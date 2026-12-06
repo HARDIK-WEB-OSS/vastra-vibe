@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Notifications{% endblock %}
+{% block main %}
+{{ ui.section_title("Notifications", "Answers and updates from stores and members.") }}
+{% if items %}
+<ul class="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
+  {% for item in items %}
+  <li>
+    <a href="{{ item.link }}" class="flex gap-3 p-4 hover:bg-gray-50{% if item.unread %} bg-brand-50{% endif %}">
+      {% if item.unread %}<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-700" aria-label="New"></span>{% else %}<span class="mt-1.5 h-2 w-2 shrink-0" aria-hidden="true"></span>{% endif %}
+      <span class="min-w-0">
+        <span class="block font-semibold text-ink">{{ item.title }}</span>
+        {% if item.body %}<span class="block truncate text-sm text-gray-700">{{ item.body }}</span>{% endif %}
+        <span class="block text-xs text-gray-600">{{ item.created_at | when }}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("Nothing yet", "When a store answers you or something needs your attention, it shows up here.") }}
+{% endif %}
+{% endblock %}

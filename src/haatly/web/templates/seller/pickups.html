@@ -1,0 +1,43 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Pickup orders{% endblock %}
+{% block panel %}
+{{ ui.section_title("Pickup orders", "Members order online and pay you at the store when they collect. Accept, mark ready, then mark collected once paid.") }}
+{{ ui.error(error) }}
+{% set next_steps = {"placed": ("accept", "Accept order"), "accepted": ("ready", "Mark ready to collect"), "ready": ("collected", "Collected and paid")} %}
+{% if items %}
+<ul class="space-y-3">
+  {% for order in items %}
+  <li class="card p-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p class="font-bold text-ink">Order {{ order.code }}</p>
+        <p class="text-sm text-gray-700">Placed {{ order.created_at | when }}</p>
+        {% if order.note %}<p class="mt-1 text-sm">Buyer's note: {{ order.note }}</p>{% endif %}
+      </div>
+      {{ ui.status_badge(order.status) }}
+    </div>
+    <ul class="mt-3 divide-y divide-gray-100 text-sm">
+      {% for line in order.lines %}
+      <li class="flex justify-between gap-3 py-1.5"><span>{{ line.title }} · {{ line.label }} × {{ line.quantity }}</span><span>{{ (line.unit_paise * line.quantity) | rupees }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="mt-2 flex justify-between border-t border-gray-200 pt-2 font-bold"><span>To collect at the counter</span><span>{{ order.total_paise | rupees }}</span></p>
+    {% if order.status == "cancelled" %}<p class="mt-2 text-sm text-gray-700">Cancelled by {{ "the buyer" if order.cancelled_by == "buyer" else "you" }}.</p>{% endif %}
+    {% if order.status in next_steps %}
+    {% set step, label = next_steps[order.status] %}
+    <div class="mt-3 flex flex-wrap items-end gap-2">
+      <form method="post" action="/seller/pickups/{{ order.id }}/{{ step }}" class="flex flex-wrap items-end gap-2">
+        <div><label class="label" for="p-{{ order.id }}">Message to the buyer (optional)</label><input id="p-{{ order.id }}" name="reply" maxlength="500" class="field py-2"></div>
+        <button class="btn-primary">{{ label }}</button>
+      </form>
+      {{ ui.post_button("/seller/pickups/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order? The buyer is told.") }}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No pickup orders yet", "Members can order any product they can see and pay you when they collect it.") }}
+{% endif %}
+{% endblock %}

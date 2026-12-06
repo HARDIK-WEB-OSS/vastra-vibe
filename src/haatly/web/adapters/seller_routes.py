@@ -16,20 +16,29 @@ LOW = 3
 NAV = (
     ("/seller", "Overview"),
     ("/seller/products", "Products"),
+    ("/seller/pickups", "Pickup orders"),
+    ("/seller/requests", "Product requests"),
+    ("/seller/visits", "Visits"),
     ("/seller/stock", "Stock"),
     ("/seller/orders", "Orders"),
     ("/seller/returns", "Returns"),
     ("/seller/members", "Members"),
+    ("/seller/trade", "Trade with stores"),
     ("/seller/payouts", "Payouts"),
     ("/seller/store", "Store"),
 )
 
 
+STORE_KINDS = (
+    ("retailer", "Retailer", "I sell to customers"),
+    ("wholesaler", "Wholesaler", "I sell in bulk to other stores"),
+    ("manufacturer", "Manufacturer", "I make or weave the goods"),
+)
+
+
 async def my_store(visit: Visit) -> dict[str, Any] | None:
     visit.require()
-    store: dict[str, Any] | None = await visit.api.maybe("/seller/store")
-    visit.store = store
-    return store
+    return visit.store
 
 
 def seller_page(visit: Visit, current: str, **values: Any) -> dict[str, Any]:
@@ -37,7 +46,16 @@ def seller_page(visit: Visit, current: str, **values: Any) -> dict[str, Any]:
     return visit.page(nav=nav, current=current, store=visit.store, **values)
 
 
-COMMERCE_FREE = {"/seller", "/seller/products", "/seller/members", "/seller/store"}
+COMMERCE_FREE = {
+    "/seller",
+    "/seller/products",
+    "/seller/pickups",
+    "/seller/requests",
+    "/seller/visits",
+    "/seller/members",
+    "/seller/trade",
+    "/seller/store",
+}
 
 
 async def guard(visit: Visit) -> Response | None:
@@ -51,20 +69,29 @@ async def sell_page(request: Request, visit: VisitDep) -> Response:
     visit.require()
     if await my_store(visit) is not None:
         return redirect("/seller")
-    return html(request, "seller/open.html", visit.page(error="", values={}))
+    return html(request, "seller/open.html", visit.page(error="", values={}, kinds=STORE_KINDS))
 
 
 @router.post("/sell")
 async def open_store(request: Request, visit: VisitDep) -> Response:
     visit.require()
     form = await form_of(request)
-    body = {"name": form.get("name"), "slug": form.get("slug").lower()}
+    body = {
+        "name": form.get("name"),
+        "slug": form.get("slug").lower(),
+        "kinds": form.all("kinds") or ["retailer"],
+    }
     try:
-        await visit.api.write("POST", "/stores", body, key=form.get("form_key"))
+        created = await visit.api.write("POST", "/stores", body, key=form.get("form_key"))
     except ApiFailure as failure:
-        context = visit.page(error=message(failure), values=body)
+        context = visit.page(error=message(failure), values=body, kinds=STORE_KINDS)
         return html(request, "seller/open.html", context, status=400)
-    return redirect("/seller/store", flash="store_created", cookies=visit.api.set_cookies)
+    flash = (
+        "store_created"
+        if created and created.get("status") == "active"
+        else "store_created_pending"
+    )
+    return redirect("/seller/store", flash=flash, cookies=visit.api.set_cookies)
 
 
 @router.get("/seller")
@@ -82,9 +109,11 @@ async def dashboard(request: Request, visit: VisitDep) -> Response:
         low = [s for s in await visit.api.maybe("/seller/stock") or [] if s["available"] <= LOW]
         statement = await visit.api.maybe("/seller/payouts")
     products = await visit.api.maybe("/seller/products") or []
+    attention = await visit.api.maybe("/seller/attention") or {}
     context = seller_page(
         visit,
         "/seller",
+        attention=attention,
         pending=pending,
         to_ship=to_ship,
         low=low,
@@ -99,41 +128,62 @@ async def store_settings(request: Request, visit: VisitDep) -> Response:
     if (blocked := await guard(visit)) is not None:
         return blocked
     location = await visit.api.maybe("/seller/store/location")
+    photos = await visit.api.maybe("/seller/store/photos") or []
     error = request.query_params.get("error", "")
-    context = seller_page(visit, "/seller/store", location=location, error=error)
+    context = seller_page(
+        visit,
+        "/seller/store",
+        location=location,
+        photos=photos,
+        error=error,
+        kinds=STORE_KINDS,
+    )
     return html(request, "seller/store.html", context)
+
+
+def store_body(form: Form) -> dict[str, Any]:
+    benefits = [line.strip() for line in form.get("benefits").splitlines() if line.strip()]
+    return {
+        "name": form.get("name"),
+        "description": form.get("description") or form.get("name"),
+        "kinds": form.all("kinds") or ["retailer"],
+        "address_line": form.get("address_line"),
+        "city": form.get("city"),
+        "phone": form.get("phone").replace(" ", "").removeprefix("+91"),
+        "opening_hours": form.get("opening_hours"),
+        "benefits": benefits[:8],
+        "min_order_note": form.get("min_order_note"),
+        "is_published": form.checked("is_published"),
+        "price_visibility": form.get("price_visibility") or "members",
+    }
 
 
 @router.post("/seller/store")
 async def save_store(request: Request, visit: VisitDep) -> Response:
     visit.require()
     form = await form_of(request)
-    body = {
-        "name": form.get("name"),
-        "description": form.get("description") or form.get("name"),
-        "is_published": form.checked("is_published"),
-        "price_visibility": form.get("price_visibility") or "public",
-    }
     try:
-        await visit.api.write("PATCH", "/seller/store", body)
+        await visit.api.write("PATCH", "/seller/store", store_body(form))
     except ApiFailure as failure:
         return redirect(f"/seller/store?error={failure.code}")
+    pin = form.get("pin_code")
+    if pin:
+        location = {
+            "pin_code": pin,
+            "delivery_radius_km": max(1, min(100, form.number("delivery_radius_km", 10))),
+        }
+        try:
+            await visit.api.write("PUT", "/seller/store/location", location)
+        except ApiFailure:
+            return redirect("/seller/store?error=location")
     return redirect("/seller/store", flash="saved")
 
 
-@router.post("/seller/store/location")
-async def save_location(request: Request, visit: VisitDep) -> Response:
+@router.post("/seller/store/photos/{image_id}/delete")
+async def delete_store_photo(image_id: UUID, visit: VisitDep) -> Response:
     visit.require()
-    form = await form_of(request)
-    body = {
-        "pin_code": form.get("pin_code"),
-        "delivery_radius_km": max(1, min(100, form.number("delivery_radius_km", 10))),
-    }
-    try:
-        await visit.api.write("PUT", "/seller/store/location", body)
-    except ApiFailure:
-        return redirect("/seller/store?error=location")
-    return redirect("/seller/store", flash="saved")
+    await visit.api.write("DELETE", f"/seller/images/{image_id}")
+    return redirect("/seller/store#photos", flash="removed")
 
 
 @router.get("/seller/products")
@@ -192,8 +242,17 @@ async def edit_product(product_id: UUID, request: Request, visit: VisitDep) -> R
         stock = await visit.api.maybe("/seller/stock") or []
         levels = {level["variant_id"]: level for level in stock}
     error = request.query_params.get("error", "")
+    wholesale = {
+        terms["variant_id"]: terms for terms in await visit.api.maybe("/seller/wholesale") or []
+    }
     context = seller_page(
-        visit, "/seller/products", product=product, images=images, levels=levels, error=error
+        visit,
+        "/seller/products",
+        product=product,
+        images=images,
+        levels=levels,
+        error=error,
+        wholesale=wholesale,
     )
     return html(request, "seller/product.html", context)
 

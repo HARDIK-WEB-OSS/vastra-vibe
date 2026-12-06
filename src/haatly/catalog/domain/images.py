@@ -40,7 +40,7 @@ class PreparedImage:
 class ProductImage:
     id: UUID
     store_id: UUID
-    product_id: UUID
+    product_id: UUID | None
     key: str
     status: ImageStatus
     position: int

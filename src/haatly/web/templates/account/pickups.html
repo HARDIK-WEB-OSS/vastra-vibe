@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% block title %}Pickup orders{% endblock %}
+{% block main %}
+{{ ui.section_title("Pickup orders", "Order online, collect at the store and pay there. No online payment.") }}
+{{ ui.error(error) }}
+{% if items %}
+<ul class="space-y-3">
+  {% for order in items %}
+  <li class="card p-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p class="font-bold text-ink">Order {{ order.code }} · {{ order.store_name }}</p>
+        <p class="text-sm text-gray-700">Placed {{ order.created_at | when }}</p>
+      </div>
+      {{ ui.status_badge(order.status) }}
+    </div>
+    <ul class="mt-3 divide-y divide-gray-100 text-sm">
+      {% for line in order.lines %}
+      <li class="flex justify-between gap-3 py-1.5"><span><a class="link" href="/p/{{ line.product_id }}">{{ line.title }}</a> · {{ line.label }} × {{ line.quantity }}</span><span>{{ (line.unit_paise * line.quantity) | rupees }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="mt-2 flex justify-between border-t border-gray-200 pt-2 font-bold"><span>Pay at the store</span><span>{{ order.total_paise | rupees }}</span></p>
+    {% if order.status == "ready" %}<p class="mt-3 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-900">Ready. Show order code {{ order.code }} at the counter and pay there.</p>{% endif %}
+    {% if order.reply %}<p class="mt-3 rounded-md bg-brand-50 p-3 text-sm"><span class="font-semibold">The store says:</span> {{ order.reply }}</p>{% endif %}
+    {% if order.status == "cancelled" %}<p class="mt-2 text-sm text-gray-700">Cancelled by {{ "you" if order.cancelled_by == "buyer" else "the store" }}.</p>{% endif %}
+    {% if order.status == "placed" %}<div class="mt-3">{{ ui.post_button("/account/pickups/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order?") }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{{ ui.empty("No pickup orders yet", "On a product from a store you belong to, choose “Order to pick up”.", "/account/memberships", "Your stores") }}
+{% endif %}
+{% endblock %}
