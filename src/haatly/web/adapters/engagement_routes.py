@@ -130,10 +130,10 @@ async def order_pickup(product_id: UUID, request: Request, visit: VisitDep) -> R
         "note": form.get("note"),
     }
     try:
-        await visit.api.write("POST", f"/stores/{product['store_id']}/pickups", body)
+        created = await visit.api.write("POST", f"/stores/{product['store_id']}/pickups", body)
     except ApiFailure as failure:
         return redirect(f"/p/{product_id}?pickup_error={failure.code}")
-    return redirect("/account/pickups", flash="pickup_placed")
+    return redirect(f"/account/pickups?placed={created['id']}", flash="pickup_placed")
 
 
 async def account_list(request: Request, visit: Visit, path: str, template: str) -> Response:

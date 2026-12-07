@@ -1,28 +1,40 @@
 {% macro price(paise, members_only=False, from=False) %}
 {% if paise is not none %}
-<span class="font-bold text-ink">{% if from %}<span class="text-xs font-normal text-gray-600">from </span>{% endif %}{{ paise | rupees }}</span>
+<span class="ledger font-medium text-ink">{% if from %}<span class="font-sans text-xs font-normal text-gray-600">from </span>{% endif %}{{ paise | rupees }}</span>
 {% else %}
-<span class="badge bg-amber-100 text-amber-900">Join to see price</span>
+<span class="badge bg-gold-50 text-gold-700 ring-1 ring-gold-300">Members only</span>
 {% endif %}
 {% endmacro %}
 
-{% macro product_card(item, wished=False) %}
-<article class="group relative">
-  <a href="/p/{{ item.id }}" class="block">
-    <div class="aspect-[3/4] overflow-hidden rounded-md bg-gray-100">
+{% macro product_card(item, wished=False, show_store=True) %}
+<article class="group" data-card data-title="{{ item.title | lower }}" data-category="{{ item.category if item.category is defined and item.category else '' }}">
+  <a href="/p/{{ item.id }}" class="ticket" data-quick="{{ item.id }}" aria-label="{{ item.title }}{% if show_store and item.store_name %}, {{ item.store_name }}{% endif %}">
+    <div class="ticket-photo">
       {% if item.cover %}
-      <img src="{{ item.cover }}" alt="{{ item.title }}" loading="lazy" decoding="async" width="640" height="853" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+      <img src="{{ item.cover }}" alt="" loading="lazy" decoding="async" width="640" height="853" data-quick-img>
       {% else %}
-      <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-50 to-amber-50 p-4 text-center text-sm font-semibold text-brand-800">{{ item.title }}</div>
+      <div class="flex h-full w-full items-center justify-center p-5 text-center" data-quick-img><span class="display text-2xl text-brand-700">{{ item.title }}</span></div>
       {% endif %}
     </div>
-    <div class="mt-2 space-y-0.5">
-      <p class="truncate text-sm font-bold text-ink">{{ item.store_name }}</p>
-      <h3 class="truncate text-sm text-gray-700">{{ item.title }}</h3>
-      <p class="text-sm">{{ price(item.price_from_paise, item.members_only, true) }}</p>
+    <div class="ticket-stub">
+      {% if show_store and item.store_name %}<p class="eyebrow truncate">{{ item.store_name }}</p>{% endif %}
+      <h3 class="mt-0.5 truncate text-[15px] text-ink">{{ item.title }}</h3>
+      <div class="mt-1.5 flex items-center justify-between gap-2 text-sm">
+        {{ price(item.price_from_paise, item.members_only, true) }}
+        {% if item.members_only %}<span class="eyebrow text-brand-700">Members</span>{% endif %}
+      </div>
     </div>
   </a>
 </article>
+{% endmacro %}
+
+{% macro card_skeletons(count=8) %}
+{% for _ in range(count) %}
+<div aria-hidden="true">
+  <div class="skeleton aspect-[3/4] w-full"></div>
+  <div class="mt-3 space-y-2"><div class="skeleton h-3 w-1/3"></div><div class="skeleton h-4 w-3/4"></div><div class="skeleton h-4 w-1/4"></div></div>
+</div>
+{% endfor %}
 {% endmacro %}
 
 {% macro field(name, label, value="", type="text", required=False, hint="", autocomplete="", maxlength=None, inputmode="", pattern="") %}
@@ -53,20 +65,29 @@
 {% endmacro %}
 
 {% macro error(message) %}
-{% if message %}<p role="alert" class="rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{{ message }}</p>{% endif %}
+{% if message %}<p role="alert" class="flex items-start gap-3 rounded-[var(--radius-sheet)] border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900 shake"><svg aria-hidden="true" class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span>{{ message }}</span></p>{% endif %}
 {% endmacro %}
 
 {% macro empty(title, text, href="", action="") %}
-<div class="card flex flex-col items-center gap-3 px-6 py-12 text-center">
-  <p class="text-lg font-bold text-ink">{{ title }}</p>
-  <p class="max-w-md text-sm text-gray-700">{{ text }}</p>
-  {% if href %}<a href="{{ href }}" class="btn-primary">{{ action }}</a>{% endif %}
+<div class="parchi-wrap mx-auto max-w-lg">
+  <div class="parchi flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <span class="stamp stamp-muted" aria-hidden="true">Khali</span>
+    <p class="display mt-2 text-3xl text-ink">{{ title }}</p>
+    <p class="max-w-md text-sm text-gray-700">{{ text }}</p>
+    {% if href %}<a href="{{ href }}" class="btn-primary mt-2">{{ action }}</a>{% endif %}
+  </div>
 </div>
 {% endmacro %}
 
+{% set STAMP_TONES = {"paid": "stamp-ink", "shipped": "stamp-ink", "delivered": "stamp-leaf", "completed": "stamp-leaf", "refunded": "stamp-muted", "refund_pending": "stamp-gold", "cancelled": "stamp-muted", "expired": "stamp-muted", "pending_payment": "stamp-gold", "return_requested": "stamp-gold", "active": "stamp-leaf", "pending": "stamp-gold", "suspended": "", "requested": "", "approved": "stamp-ink", "received": "stamp-leaf", "rejected": "stamp-muted", "blocked": "", "draft": "stamp-muted", "archived": "stamp-muted", "open": "stamp-gold", "answered": "stamp-ink", "closed": "stamp-muted", "withdrawn": "stamp-muted", "confirmed": "stamp-leaf", "rescheduled": "stamp-ink", "declined": "stamp-muted", "placed": "", "accepted": "stamp-ink", "ready": "stamp-gold", "collected": "stamp-leaf", "quoted": "stamp-gold", "dispatched": "stamp-ink"} %}
+{% set PARCHI_WORDS = {"placed": "New", "requested": "New", "collected": "Picked up", "accepted": "Accepted", "ready": "Ready"} %}
+
 {% macro status_badge(status) %}
-{% set tones = {"paid": "bg-blue-100 text-blue-900", "shipped": "bg-indigo-100 text-indigo-900", "delivered": "bg-green-100 text-green-900", "completed": "bg-green-100 text-green-900", "refunded": "bg-gray-200 text-gray-900", "refund_pending": "bg-amber-100 text-amber-900", "cancelled": "bg-gray-200 text-gray-900", "expired": "bg-gray-200 text-gray-900", "pending_payment": "bg-amber-100 text-amber-900", "return_requested": "bg-amber-100 text-amber-900", "active": "bg-green-100 text-green-900", "pending": "bg-amber-100 text-amber-900", "suspended": "bg-red-100 text-red-900", "requested": "bg-amber-100 text-amber-900", "approved": "bg-blue-100 text-blue-900", "received": "bg-green-100 text-green-900", "rejected": "bg-gray-200 text-gray-900", "blocked": "bg-red-100 text-red-900", "draft": "bg-gray-200 text-gray-900", "archived": "bg-gray-200 text-gray-900", "open": "bg-amber-100 text-amber-900", "answered": "bg-blue-100 text-blue-900", "closed": "bg-gray-200 text-gray-900", "withdrawn": "bg-gray-200 text-gray-900", "confirmed": "bg-green-100 text-green-900", "rescheduled": "bg-blue-100 text-blue-900", "declined": "bg-gray-200 text-gray-900", "placed": "bg-amber-100 text-amber-900", "accepted": "bg-blue-100 text-blue-900", "ready": "bg-green-100 text-green-900", "collected": "bg-green-100 text-green-900", "quoted": "bg-blue-100 text-blue-900", "dispatched": "bg-indigo-100 text-indigo-900"} %}
-<span class="badge {{ tones.get(status, 'bg-gray-100 text-gray-900') }}">{{ status | status }}</span>
+<span class="stamp {{ STAMP_TONES.get(status, 'stamp-muted') }}">{{ status | status }}</span>
+{% endmacro %}
+
+{% macro parchi_stamp(status, large=False) %}
+<span class="stamp {{ STAMP_TONES.get(status, 'stamp-muted') }}{% if large %} stamp-lg{% endif %}" data-status="{{ status }}">{{ PARCHI_WORDS.get(status) or (status | status) }}</span>
 {% endmacro %}
 
 {% macro hidden_key(form_key) %}<input type="hidden" name="form_key" value="{{ form_key }}">{% endmacro %}
@@ -78,17 +99,27 @@
 </form>
 {% endmacro %}
 
-{% macro section_title(text, sub="") %}
-<div class="mb-4">
-  <h1 class="text-xl font-bold text-ink sm:text-2xl">{{ text }}</h1>
-  {% if sub %}<p class="mt-1 text-sm text-gray-700">{{ sub }}</p>{% endif %}
+{% macro section_title(text, sub="", eyebrow="") %}
+<div class="mb-6">
+  {% if eyebrow %}<p class="eyebrow mb-1">{{ eyebrow }}</p>{% endif %}
+  <h1 class="text-ink text-4xl sm:text-5xl">{{ text }}</h1>
+  {% if sub %}<p class="mt-2 max-w-2xl text-sm text-gray-700">{{ sub }}</p>{% endif %}
 </div>
 {% endmacro %}
 
 {% macro side_nav(items, current) %}
-<nav aria-label="Section" class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:mb-0 lg:flex-col lg:px-0">
+<nav aria-label="Section" class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:mb-0 lg:flex-col lg:gap-0.5 lg:px-0">
   {% for href, text in items %}
-  <a href="{{ href }}" class="{{ 'chip-on' if href == current else 'chip' }} shrink-0 lg:rounded-md lg:border-0">{{ text }}</a>
+  <a href="{{ href }}" class="{{ 'chip-on' if href == current else 'chip' }} shrink-0 lg:min-h-10 lg:rounded-[var(--radius-sheet)] lg:border-0 {{ '' if href == current else 'lg:bg-transparent lg:hover:bg-paper-deep' }}"{% if href == current %} aria-current="page"{% endif %}>{{ text }}</a>
   {% endfor %}
 </nav>
+{% endmacro %}
+
+{% macro parchi_lines(lines, total, total_label="Total") %}
+<ul class="mt-1">
+  {% for line in lines %}
+  <li class="parchi-line"><span class="min-w-0 truncate font-sans text-[13px]">{{ line.title }}{% if line.label %} <span class="text-gray-600">· {{ line.label }}</span>{% endif %}</span><span class="text-gray-600">×{{ line.quantity }}</span><span class="leader" aria-hidden="true"></span><span>{{ ((line.unit_paise or line.price_paise or 0) * line.quantity) | rupees }}</span></li>
+  {% endfor %}
+  <li class="parchi-line mt-1 border-t border-ink/70 pt-1 font-semibold"><span class="font-sans text-[13px]">{{ total_label }}</span><span class="leader" aria-hidden="true"></span><span>{{ total | rupees }}</span></li>
+</ul>
 {% endmacro %}

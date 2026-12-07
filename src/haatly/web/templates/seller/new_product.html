@@ -2,10 +2,29 @@
 {% import "ui.html" as ui %}
 {% block title %}Add a product{% endblock %}
 {% block panel %}
-{{ ui.section_title("Add a product", "Save the details first; then add sizes, prices, stock and photos.") }}
+{% if request.query_params.get("first") %}
+<ol class="mb-8 grid gap-2 sm:grid-cols-3" aria-label="Getting started">
+  <li class="flex items-center gap-3 rounded-[var(--radius-sheet)] border border-rule bg-sheet px-3 py-2 text-sm"><span class="stamp stamp-leaf">Done</span>Open your store</li>
+  <li class="flex items-center gap-3 rounded-[var(--radius-sheet)] border-2 border-ink bg-sheet px-3 py-2 text-sm font-medium" aria-current="step"><span class="ledger text-brand-700">02</span>Add your first product</li>
+  <li class="flex items-center gap-3 rounded-[var(--radius-sheet)] border border-dashed border-rule-strong px-3 py-2 text-sm text-gray-700"><span class="ledger">03</span><a class="link" href="/seller/store">Publish your store</a></li>
+</ol>
+{% endif %}
+{{ ui.section_title("Add a product", "Give it a name and a price and it goes on your shelf. Add photos on the next screen.", "New entry") }}
 {{ ui.error(error) }}
-<form method="post" action="/seller/products/new" class="card mt-4 space-y-4 p-4">
+<form method="post" action="/seller/products/new" class="card space-y-5 p-5">
   {% include "seller/_product_fields.html" %}
-  <button class="btn-primary">Save and continue</button>
+  <fieldset class="ruled rounded-[var(--radius-sheet)] border border-rule p-4">
+    <legend class="eyebrow px-1">Price</legend>
+    <div class="grid gap-4 sm:grid-cols-[1fr_1fr]">
+      <div>
+        <label for="f-price" class="label">Price (₹)</label>
+        <input id="f-price" name="price" inputmode="decimal" placeholder="2499" value="{{ values.get('price', '') }}" class="field ledger" aria-describedby="h-price">
+        <p id="h-price" class="mt-1 text-xs text-gray-600">Leave empty to add sizes and prices later.</p>
+      </div>
+      {{ ui.field("label", "Size or option", value=values.get("label", ""), maxlength=60, hint="Like Free size, 6 yards or M. Leave empty for Standard.") }}
+    </div>
+    <label class="mt-4 flex items-center gap-3 text-sm"><input type="checkbox" name="publish" value="on" checked class="h-5 w-5 accent-brand-700"> Put it on the shelf now (buyers see it once your store is published)</label>
+  </fieldset>
+  <button class="btn-accent w-full sm:w-auto">Save product</button>
 </form>
 {% endblock %}

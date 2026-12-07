@@ -79,7 +79,7 @@ async def visit_of(request: Request) -> AsyncIterator[Visit]:
         if visit.me is not None:
             counted = await api.maybe("/me/notifications/unread")
             visit.unread = int(counted["unread"]) if counted else 0
-        if visit.me is not None and visit.checkout:
+        if visit.me is not None and not visit.me.get("is_admin"):
             groups = await api.maybe("/me/cart") or []
             visit.bag = sum(line["quantity"] for group in groups for line in group["lines"])
         yield visit

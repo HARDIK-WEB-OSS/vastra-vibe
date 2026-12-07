@@ -3,7 +3,7 @@
 {% block title %}{{ product.title }}{% endblock %}
 {% block panel %}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-xl font-bold">{{ product.title }}</h1>
+  <div><p class="eyebrow">Product</p><h1 class="mt-1 text-4xl text-ink">{{ product.title }}</h1></div>
   <div class="flex items-center gap-2">
     {{ ui.status_badge(product.status) }}
     {% if product.status == "active" %}
@@ -21,12 +21,16 @@
 {{ ui.error({"validation_error": "Check the values: prices are in rupees, like 1250 or 1250.50.", "insufficient_stock": "You cannot write down more than is available."}.get(error, "Something went wrong. Try again." if error else "")) }}
 
 <section id="images" class="card mt-4 p-4" aria-labelledby="images-title">
-  <h2 id="images-title" class="text-sm font-bold uppercase tracking-wide">Photos</h2>
-  <p class="mt-1 text-xs text-gray-700">JPEG, PNG or WebP up to 5 MB, at least 200 px. Up to 8 photos. The first photo is the cover.</p>
-  <ul class="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+  <h2 id="images-title" class="eyebrow">Photos</h2>
+  <p class="mt-1 text-xs text-gray-700">JPEG, PNG or WebP up to 5 MB, at least 200 px. Up to 8 photos. The first photo is the cover.{% if images | length > 1 %} Drag a photo to reorder, or use the arrows.{% endif %}</p>
+  <p class="mt-2 min-h-5 text-sm" aria-live="polite" data-photo-status></p>
+  <ul class="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-photo-order="{{ product.id }}">
     {% for image in images %}
-    <li class="space-y-1">
-      <img src="{{ image.urls['320'] }}" alt="Photo {{ loop.index }}" class="aspect-[3/4] w-full rounded object-cover" loading="lazy">
+    <li class="space-y-1" data-id="{{ image.id }}" draggable="true">
+      <div class="relative">
+        <img src="{{ image.urls['320'] }}" alt="Photo {{ loop.index }}" class="aspect-[3/4] w-full cursor-grab rounded-sm object-cover" loading="lazy" draggable="false">
+        <span class="ledger absolute left-1.5 top-1.5 rounded-sm bg-sheet/90 px-1.5 text-[11px]" data-position>{{ "Cover" if loop.first else loop.index }}</span>
+      </div>
       <div class="flex justify-between">
         <form method="post" action="/seller/products/{{ product.id }}/images/{{ image.id }}/move"><input type="hidden" name="direction" value="left"><button class="btn-ghost min-h-9 px-2" aria-label="Move photo {{ loop.index }} earlier"{% if loop.first %} disabled{% endif %}>←</button></form>
         <form method="post" action="/seller/products/{{ product.id }}/images/{{ image.id }}/delete"><button class="btn-ghost min-h-9 px-2 text-red-800" aria-label="Delete photo {{ loop.index }}" data-confirm="Delete this photo?">✕</button></form>

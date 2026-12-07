@@ -1,0 +1,31 @@
+{% import "ui.html" as ui %}
+<article class="parchi-wrap" aria-labelledby="pc-{{ order.id }}" data-parchi="{{ order.id }}">
+  <div class="parchi">
+    <div class="parchi-stamp">{{ ui.parchi_stamp(order.status) }}</div>
+    <p class="eyebrow pr-24">{{ "Pickup parchi" if seller else "Your parchi" }}{% if not seller and order.store_name %} · {{ order.store_name }}{% endif %}</p>
+    <h3 id="pc-{{ order.id }}" class="ledger mt-1 text-lg font-semibold text-ink">No. {{ order.code }}</h3>
+    <p class="ledger text-xs text-gray-600">{{ order.created_at | when }}</p>
+    {{ ui.parchi_lines(order.lines, order.total_paise, "To collect at the counter" if seller else "Pay at the store") }}
+    {% if order.note %}<p class="mt-3 font-serif text-lg italic leading-snug text-indigo-800">“{{ order.note }}”</p>{% endif %}
+    {% if order.reply and not seller %}<p class="mt-3 text-sm"><span class="eyebrow mr-1">The store says</span>{{ order.reply }}</p>{% endif %}
+    {% if order.status == "ready" and not seller %}<p class="mt-3 rounded-sm bg-gold-50 px-3 py-2 text-sm font-medium text-gold-700">Ready. Show code <span class="ledger">{{ order.code }}</span> at the counter and pay there.</p>{% endif %}
+    {% if order.status == "cancelled" %}<p class="mt-3 text-sm text-gray-700">Cancelled by {{ ("the buyer" if order.cancelled_by == "buyer" else "you") if seller else ("you" if order.cancelled_by == "buyer" else "the store") }}.</p>{% endif %}
+    {% if actions %}
+    {% if seller %}
+    {% set next_steps = {"placed": ("accept", "Accept order"), "accepted": ("ready", "Mark ready to collect"), "ready": ("collected", "Collected and paid")} %}
+    {% if order.status in next_steps %}
+    {% set step, label = next_steps[order.status] %}
+    <div class="mt-4 flex flex-wrap items-end gap-2">
+      <form method="post" action="/seller/pickups/{{ order.id }}/{{ step }}" class="flex flex-1 flex-wrap items-end gap-2">
+        <div class="min-w-48 flex-1"><label class="label" for="p-{{ order.id }}">Message to the buyer (optional)</label><input id="p-{{ order.id }}" name="reply" maxlength="500" class="field py-2"></div>
+        <button class="{{ 'btn-accent' if order.status == 'placed' else 'btn-primary' }}">{{ label }}</button>
+      </form>
+      {{ ui.post_button("/seller/pickups/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order? The buyer is told.") }}
+    </div>
+    {% endif %}
+    {% elif order.status == "placed" %}
+    <div class="mt-4">{{ ui.post_button("/account/pickups/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order?") }}</div>
+    {% endif %}
+    {% endif %}
+  </div>
+</article>

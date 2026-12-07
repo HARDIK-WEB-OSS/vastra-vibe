@@ -81,13 +81,13 @@ async def test_htmx_fragments_and_load_more(api: Api, seeder: Seeder) -> None:
         product = await seeder.product(store, title=f"Kurta {position:02d}", category="kurtas")
         await seeder.variant(product, 50_000 + position)
     first = await page(api, "/c/kurtas")
-    assert first.text.count('<article class="group relative">') == 24
+    assert first.text.count(" data-card ") == 24
     more = re.search(r'hx-get="(/c/kurtas\?after=[^"]+)"', first.text)
     assert more is not None
     second = await api.call(
         "GET", more.group(1).replace("&amp;", "&"), headers={"HX-Request": "true"}
     )
-    assert second.text.count('<article class="group relative">') == 6
+    assert second.text.count(" data-card ") == 6
     assert "<html" not in second.text
     filtered = await api.call("GET", "/c/kurtas?sort=price", headers={"HX-Request": "true"})
     assert filtered.text.startswith('\n<section id="results"') or 'id="results"' in filtered.text
@@ -130,7 +130,7 @@ async def test_membership_pages_show_memberships(api: Api, seeder: Seeder) -> No
     assert "Request sent" in (await page(api, f"/s/{store.slug}", asker)).text
     assert_page(await page(api, "/seller/members", owner))
     dashboard = (await page(api, "/seller", owner)).text
-    assert re.search(r"Join requests</p><p[^>]*>1<", dashboard)
+    assert re.search(r"Join requests</span><span[^>]*></span><span[^>]*>1<", dashboard)
 
 
 async def test_sign_in_and_register_through_forms(api: Api, seeder: Seeder) -> None:
@@ -253,7 +253,7 @@ async def test_a_seller_builds_a_product_and_an_admin_approves(api: Api, seeder:
     opened = await post(
         api, "/sell", owner, name="Meera Handlooms", slug="meera-handlooms", form_key="k1"
     )
-    assert opened.headers["location"] == "/seller/store"
+    assert opened.headers["location"] == "/seller/products/new?first=1"
     fresh = re.search(r"haatly_session=([^;]+)", opened.headers["set-cookie"])
     assert fresh is not None
     seller = Actor("seller", owner.user_id, owner.email, fresh.group(1))

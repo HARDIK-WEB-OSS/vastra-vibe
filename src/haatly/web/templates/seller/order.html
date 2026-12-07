@@ -3,7 +3,7 @@
 {% block title %}Order {{ order.id[:8] }}{% endblock %}
 {% block panel %}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-xl font-bold">Order {{ order.id[:8] }}</h1>
+  <h1 class="text-4xl sm:text-5xl">Order {{ order.id[:8] }}</h1>
   {{ ui.status_badge(order.status) }}
 </div>
 {{ ui.error({"invalid_transition": "That step is not possible for this order now.", "validation_error": "Check the amount."}.get(error, "Something went wrong." if error else "")) }}

@@ -161,6 +161,7 @@ WEB_FORMS: dict[str, dict[str, str]] = {
     "POST /wishlist/toggle": {"product_id": "{product_id}"},
     "POST /bag/add": {"variant_id": "{variant_id}", "product_id": "{product_id}", "quantity": "1"},
     "POST /bag/update": {"variant_id": "{variant_id}", "quantity": "1"},
+    "POST /bag/pickup": {"store_id": "{store_id}", "note": "Saturday"},
     WEB_CHECKOUT: ADDRESS_FORM | {"address_id": "new", "form_key": "{form_key}"},
     "POST /orders/{order_id}/cancel": {"form_key": "{form_key}"},
     "POST /orders/{order_id}/return": {"reason": "Colour differs", "form_key": "{form_key}"},

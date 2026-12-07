@@ -54,7 +54,9 @@ products = Table(
     Column("fabric", Text, nullable=True),
     timestamp("created_at"),
     timestamp("updated_at"),
+    Column("sort_order", Integer, nullable=False, server_default="0"),
     UniqueConstraint("store_id", "id"),
+    CheckConstraint("sort_order >= 0", name="sort_order_not_negative"),
     CheckConstraint("visibility IN ('public', 'members')", name="visibility_known"),
     CheckConstraint("status IN ('draft', 'active', 'archived')", name="status_known"),
     CheckConstraint(f"category IN {listed(CATEGORIES)}", name="category_known"),
@@ -141,6 +143,7 @@ storefront_products = table(
     column("created_at"),
     column("category"),
     column("fabric"),
+    column("sort_order"),
     schema=SCHEMA,
 )
 

@@ -5,6 +5,7 @@ from uuid import UUID
 from haatly.catalog.app.ports import CatalogUnitOfWork, CatalogUnitOfWorkFactory
 from haatly.catalog.domain.browse import MAX_BROWSE_PAGE, BrowsePage, BrowseQuery
 from haatly.catalog.domain.model import (
+    InvalidProductOrderError,
     Product,
     ProductChanges,
     ProductDraft,
@@ -121,6 +122,17 @@ class Catalog:
     async def seller_products(self, context: TenantContext) -> list[SellerProduct]:
         store_id = require_store(context)
         async with self.uow_factory(context) as uow:
+            return await self.with_variants(uow, await uow.products.for_store(store_id))
+
+    async def arrange(self, context: TenantContext, order: Sequence[UUID]) -> list[SellerProduct]:
+        store_id = require_store(context)
+        async with self.uow_factory(context) as uow:
+            current = [product.id for product in await uow.products.for_store(store_id)]
+            chosen = set(order)
+            if len(order) != len(chosen) or not chosen <= set(current):
+                raise InvalidProductOrderError
+            rest = [product_id for product_id in current if product_id not in chosen]
+            await uow.products.arrange(store_id, [*order, *rest])
             return await self.with_variants(uow, await uow.products.for_store(store_id))
 
     async def seller_product(self, context: TenantContext, product_id: UUID) -> SellerProduct:

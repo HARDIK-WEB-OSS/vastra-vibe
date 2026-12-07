@@ -1,0 +1,56 @@
+{% import "ui.html" as ui %}
+<div class="grid max-h-[inherit] sm:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+  <div class="relative bg-paper-deep">
+    {% if images %}
+    <img src="{{ images[0].urls['640'] }}" srcset="{{ images[0].urls['640'] }} 640w, {{ images[0].urls['1280'] }} 1280w" sizes="(min-width: 640px) 32rem, 100vw" alt="{{ product.title }}" class="aspect-[3/4] max-h-[46dvh] w-full object-cover sm:max-h-[80dvh]" data-quick-target>
+    {% if images | length > 1 %}
+    <ul class="absolute inset-x-0 bottom-0 flex gap-1.5 p-3" aria-label="More photos">
+      {% for image in images[1:5] %}
+      <li><button type="button" class="block h-14 w-11 overflow-hidden rounded-sm ring-1 ring-sheet/80" data-swap="{{ image.urls['640'] }}" aria-label="Show photo {{ loop.index + 1 }}"><img src="{{ image.urls['320'] }}" alt="" class="h-full w-full object-cover"></button></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% else %}
+    <div class="flex aspect-[3/4] max-h-[46dvh] w-full items-center justify-center p-8 text-center sm:max-h-[80dvh]" data-quick-target><span class="display text-3xl text-brand-700">{{ product.title }}</span></div>
+    {% endif %}
+  </div>
+  <div class="flex max-h-[46dvh] flex-col overflow-y-auto p-5 sm:max-h-[80dvh] sm:p-7">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        {% if store %}<a href="/s/{{ store.slug }}" class="eyebrow hover:text-brand-700">{{ store.name }}</a>{% endif %}
+        <h2 class="display mt-1 text-3xl leading-tight">{{ product.title }}</h2>
+      </div>
+      <button type="button" class="btn-ghost -mr-2 -mt-1 shrink-0 px-2 text-ink" data-close aria-label="Close quick look"><svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p class="mt-3 text-xl">{{ ui.price(product.price_from_paise, product.members_only, product.variants | length > 1) }}</p>
+    <form method="post" action="/bag/add" class="mt-5 space-y-5" data-add-form>
+      <input type="hidden" name="product_id" value="{{ product.id }}">
+      {% if product.variants %}
+      <fieldset>
+        <legend class="eyebrow mb-2">Choose</legend>
+        <div class="flex flex-wrap gap-2">
+          {% for variant in product.variants %}
+          <label class="chip min-h-11 gap-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-sheet has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-700{% if variant.price_paise is none %} opacity-50{% endif %}">
+            <input type="radio" name="variant_id" value="{{ variant.id }}" class="sr-only"{% if variant.price_paise is none %} disabled{% endif %}{% if loop.length == 1 and variant.price_paise is not none %} checked{% endif %}>
+            {% if variant.colour %}<span class="swatch swatch-{{ variant.colour }}" aria-hidden="true"></span>{% endif %}
+            <span>{{ variant.size or variant.label }}</span>
+            {% if variant.price_paise is not none and product.variants | length > 1 %}<span class="ledger text-xs opacity-80">{{ variant.price_paise | rupees }}</span>{% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
+      <p class="hidden text-sm text-brand-700" data-add-error role="alert"></p>
+      {% if me and not me.is_admin and product.price_from_paise is not none %}
+      <button type="submit" class="btn-primary w-full">Add to bag</button>
+      {% elif not me %}
+      <a href="/login?next=/p/{{ product.id }}" class="btn-primary w-full">Sign in to add to bag</a>
+      {% elif product.price_from_paise is none and store %}
+      <a href="/s/{{ store.slug }}" class="btn-primary w-full">Join {{ store.name }} to see the price</a>
+      {% endif %}
+    </form>
+    {% if member %}<p class="mt-3 text-xs text-gray-700">You are a member: order to pick up from your bag and pay at the store.</p>{% endif %}
+    <p class="mt-5 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ product.description }}</p>
+    <a href="/p/{{ product.id }}" class="link mt-4 text-sm">Open full page</a>
+  </div>
+</div>

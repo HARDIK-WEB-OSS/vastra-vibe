@@ -7,7 +7,7 @@
   <div class="space-y-6">
     <section class="card p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h1 class="text-lg font-bold">Order {{ order.id[:8] }}</h1>
+        <h1 class="text-4xl sm:text-5xl">Order {{ order.id[:8] }}</h1>
         {{ ui.status_badge(order.status) }}
       </div>
       <p class="mt-1 text-sm text-gray-700">Placed {{ order.placed_at | day }}{% if store %} with <a class="link" href="/s/{{ store.slug }}">{{ store.name }}</a>{% endif %}</p>

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% import "ui.html" as ui %}
 {% block main %}
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-  <p class="text-sm text-gray-700">Seller dashboard · <strong class="text-ink">{{ store.name }}</strong> {{ ui.status_badge(store.status) }}{% if not store.is_published %} <span class="badge bg-gray-200 text-gray-900">Hidden</span>{% endif %}</p>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
+  <p class="flex flex-wrap items-center gap-3 text-sm text-gray-700"><span class="eyebrow">Seller khata</span><strong class="font-medium text-ink">{{ store.name }}</strong> {{ ui.status_badge(store.status) }}{% if not store.is_published %} <span class="stamp stamp-muted">Hidden</span>{% endif %}</p>
   <a class="link text-sm" href="/s/{{ store.slug }}">View store</a>
 </div>
-<div class="grid gap-6 lg:grid-cols-[200px_1fr]">
+<div class="grid gap-6 lg:grid-cols-[210px_1fr] lg:gap-10">
   {{ ui.side_nav(nav, current) }}
   <div class="min-w-0">{% block panel %}{% endblock %}</div>
 </div>

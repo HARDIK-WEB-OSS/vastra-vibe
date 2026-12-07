@@ -3,15 +3,15 @@
 {% block title %}{{ product.title }}{% endblock %}
 {% block description %}{{ product.description[:150] }}{% endblock %}
 {% block main %}
-<nav aria-label="Breadcrumb" class="mb-4 text-xs text-gray-700">
+<nav aria-label="Breadcrumb" class="eyebrow mb-5">
   <a href="/" class="link">Home</a> / <a href="/c/{{ product.category }}" class="link">{{ CATEGORIES[product.category] }}</a> / <span>{{ product.title }}</span>
 </nav>
-<div class="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]" data-product-id="{{ product.id }}">
+<div class="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-12" data-product-id="{{ product.id }}">
   <section aria-label="Images">
     {% if images %}
     <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {% for image in images %}
-      <li class="overflow-hidden rounded-md bg-gray-100">
+      <li class="overflow-hidden rounded-[var(--radius-sheet)] bg-paper-deep{% if loop.first %} sm:col-span-2{% endif %}">
         <a href="{{ image.urls['1280'] }}" data-zoom class="block aspect-[3/4] overflow-hidden" aria-label="Open image {{ loop.index }} full size">
           <img src="{{ image.urls['640'] }}" srcset="{{ image.urls['320'] }} 320w, {{ image.urls['640'] }} 640w, {{ image.urls['1280'] }} 1280w" sizes="(min-width: 1024px) 30vw, 100vw" alt="{{ product.title }}, photo {{ loop.index }}" width="640" height="853" class="zoomable h-full w-full object-cover"{% if not loop.first %} loading="lazy"{% else %} fetchpriority="high"{% endif %}>
         </a>
@@ -19,19 +19,19 @@
       {% endfor %}
     </ul>
     {% else %}
-    <div class="flex aspect-[3/4] items-center justify-center rounded-md bg-gradient-to-br from-brand-50 to-amber-50 p-8 text-center text-lg font-semibold text-brand-800">{{ product.title }}</div>
+    <div class="flex aspect-[3/4] items-center justify-center rounded-[var(--radius-sheet)] bg-paper-deep p-8 text-center"><span class="display text-4xl text-brand-700">{{ product.title }}</span></div>
     {% endif %}
-    <dialog id="zoom" class="max-h-[95vh] max-w-[95vw] rounded-lg p-0 backdrop:bg-black/70">
-      <form method="dialog"><button class="btn bg-white/90 absolute right-2 top-2" aria-label="Close">✕</button></form>
+    <dialog id="zoom" class="sheet-dialog max-h-[95vh] w-auto max-w-[95vw]">
+      <form method="dialog"><button class="btn absolute right-2 top-2 bg-sheet/90 text-ink" aria-label="Close">✕</button></form>
       <img id="zoom-img" src="data:," alt="{{ product.title }}, full size" class="max-h-[95vh] w-auto">
     </dialog>
   </section>
 
-  <section aria-labelledby="product-title" class="space-y-5">
-    <div>
-      {% if store %}<a href="/s/{{ store.slug }}" class="text-lg font-bold text-ink hover:text-brand-700">{{ store.name }}</a>{% endif %}
-      <h1 id="product-title" class="text-xl text-gray-800">{{ product.title }}</h1>
-      <p class="mt-2 text-2xl">{{ ui.price(product.price_from_paise, product.members_only, product.variants | length > 1) }}</p>
+  <section aria-labelledby="product-title" class="space-y-6 lg:sticky lg:top-28 lg:self-start">
+    <div class="double-rule pb-5">
+      {% if store %}<a href="/s/{{ store.slug }}" class="eyebrow hover:text-brand-700">{{ store.name }}</a>{% endif %}
+      <h1 id="product-title" class="mt-2 text-4xl text-ink sm:text-5xl">{{ product.title }}</h1>
+      <p class="mt-4 text-2xl">{{ ui.price(product.price_from_paise, product.members_only, product.variants | length > 1) }}</p>
       {% if product.price_from_paise is none %}
       <p class="mt-2 text-sm text-gray-700">This store shows prices to its members. {% if store %}<a class="link" href="/s/{{ store.slug }}">Ask to join {{ store.name }}</a>{% endif %}</p>
       {% endif %}
@@ -40,51 +40,50 @@
     {% if request.query_params.get("unavailable") %}{{ ui.error("That option is not available to buy right now.") }}{% endif %}
     {% if request.query_params.get("pick") %}{{ ui.error("Choose a size or colour first.") }}{% endif %}
 
-    <form method="post" action="/bag/add" class="space-y-5">
+    <form method="post" action="/bag/add" class="space-y-5" data-add-form>
       <input type="hidden" name="product_id" value="{{ product.id }}">
       {{ ui.hidden_key(form_key) }}
       {% if product.variants %}
       <fieldset>
-        <legend class="mb-2 text-sm font-bold uppercase tracking-wide">Select option</legend>
+        <legend class="eyebrow mb-2">Select option</legend>
         <div class="flex flex-wrap gap-2">
           {% for variant in product.variants %}
           {% set state = states.get(variant.id, "in_stock" if not visit.checkout else "out_of_stock") %}
-          <label class="has-[:checked]:chip-on chip min-h-11 gap-2{% if state == 'out_of_stock' %} opacity-50 line-through{% endif %}">
+          <label class="chip min-h-11 gap-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-sheet has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-700{% if state == 'out_of_stock' %} opacity-50 line-through{% endif %}">
             <input type="radio" name="variant_id" value="{{ variant.id }}" class="sr-only"{% if state == "out_of_stock" or variant.price_paise is none %} disabled{% endif %}{% if loop.length == 1 and state != "out_of_stock" %} checked{% endif %}>
             {% if variant.colour %}<span class="swatch swatch-{{ variant.colour }}" aria-hidden="true"></span>{% endif %}
             <span>{{ variant.size or variant.label }}{% if variant.size and variant.colour %} · {{ variant.colour }}{% endif %}</span>
-            {% if variant.price_paise is not none and product.variants | length > 1 %}<span class="text-xs text-gray-700">{{ variant.price_paise | rupees }}</span>{% endif %}
-            {% if state == "low" %}<span class="badge bg-amber-100 text-amber-900">Few left</span>{% endif %}
+            {% if variant.price_paise is not none and product.variants | length > 1 %}<span class="ledger text-xs opacity-80">{{ variant.price_paise | rupees }}</span>{% endif %}
+            {% if state == "low" %}<span class="badge bg-gold-50 text-gold-700">Few left</span>{% endif %}
           </label>
           {% endfor %}
         </div>
       </fieldset>
       {% endif %}
+      <p class="hidden text-sm text-brand-700" data-add-error role="alert"></p>
+      <div class="flex gap-3">
+        {% if me and not me.is_admin %}
+        <button type="submit" class="btn-primary flex-1"{% if product.price_from_paise is none %} disabled{% endif %}>Add to bag</button>
+        {% elif not me %}
+        <a href="/login?next=/p/{{ product.id }}" class="btn-primary flex-1">Sign in to add to bag</a>
+        {% endif %}
+      </div>
       {% if member and product.price_from_paise is not none %}
-      <section class="space-y-3 rounded-lg border border-brand-100 bg-brand-50 p-4" aria-labelledby="pickup-title">
-        <h2 id="pickup-title" class="text-sm font-bold uppercase tracking-wide">Order to pick up</h2>
+      <section class="parchi-wrap" aria-labelledby="pickup-title">
+       <div class="parchi space-y-3">
+        <h2 id="pickup-title" class="eyebrow">Order to pick up</h2>
         <p class="text-sm text-gray-800">Pay at {{ store.name if store else "the store" }} when you collect it. No online payment.</p>
         {% if pickup_error %}{{ ui.error({"members_only": "Only members can order for pickup.", "invalid": "That option cannot be ordered. Choose another one."}.get(pickup_error, "The order did not go through. Try again.")) }}{% endif %}
         <div class="grid gap-3 sm:grid-cols-[100px_1fr]">
           <div><label for="f-quantity" class="label">Quantity</label><input id="f-quantity" name="quantity" type="number" min="1" max="100" value="1" class="field"></div>
           <div><label for="f-note" class="label">Note for the store (optional)</label><input id="f-note" name="note" maxlength="500" placeholder="When you will come" class="field"></div>
         </div>
-        <button type="submit" formaction="/p/{{ product.id }}/pickup" class="btn-primary w-full">Order to pick up</button>
+        <button type="submit" formaction="/p/{{ product.id }}/pickup" class="btn-outline w-full" data-plain-submit>Order to pick up</button>
+       </div>
       </section>
       {% elif me and store and not member %}
-      <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-800">Members of {{ store.name }} can order this to pick up and pay at the store. <a class="link" href="/s/{{ store.slug }}">Ask to join</a></p>
-      {% elif not me %}
-      <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-800"><a class="link" href="/login?next=/p/{{ product.id }}">Sign in</a> to order this for pickup.</p>
+      <p class="rounded-[var(--radius-sheet)] border border-dashed border-rule-strong p-3 text-sm text-gray-800">Members of {{ store.name }} can order this to pick up and pay at the store. <a class="link" href="/s/{{ store.slug }}">Ask to join</a></p>
       {% endif %}
-      <div class="flex gap-3">
-        {% if visit.checkout %}
-        {% if me %}
-        <button type="submit" class="btn-primary flex-1"{% if product.price_from_paise is none %} disabled{% endif %}>Add to bag</button>
-        {% else %}
-        <a href="/login?next=/p/{{ product.id }}" class="btn-primary flex-1">Sign in to buy</a>
-        {% endif %}
-        {% endif %}
-      </div>
     </form>
     {% if me %}
     <div id="wish-{{ product.id }}">{% with product_id=product.id %}{% include "shop/_wish.html" %}{% endwith %}</div>
@@ -92,7 +91,7 @@
 
     {% if store %}
     <section class="card p-4" aria-labelledby="deliver-title">
-      <h2 id="deliver-title" class="text-sm font-bold uppercase tracking-wide">Delivery</h2>
+      <h2 id="deliver-title" class="eyebrow">Delivery</h2>
       <form action="/fragments/delivery" method="get" hx-get="/fragments/delivery" hx-target="#delivery-answer" class="mt-3 flex gap-2">
         <input type="hidden" name="store" value="{{ product.store_id }}">
         <label for="pin-check" class="sr-only">Delivery PIN code</label>
@@ -104,7 +103,7 @@
     {% endif %}
 
     <section aria-labelledby="details-title">
-      <h2 id="details-title" class="text-sm font-bold uppercase tracking-wide">Product details</h2>
+      <h2 id="details-title" class="eyebrow">Product details</h2>
       <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-800">{{ product.description }}</p>
       <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
         <dt class="text-gray-700">Category</dt><dd>{{ CATEGORIES[product.category] }}</dd>

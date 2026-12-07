@@ -133,9 +133,19 @@ class SqlProductRepository:
         statement = (
             select(*PRODUCT_COLUMNS)
             .where(products.c.store_id == store_id)
-            .order_by(products.c.created_at, products.c.id)
+            .order_by(products.c.sort_order, products.c.created_at.desc(), products.c.id)
         )
         return [product_from_row(row) for row in await self.connection.execute(statement)]
+
+    async def arrange(self, store_id: UUID, ordered: Sequence[UUID]) -> None:
+        if not ordered:
+            return
+        positions = {product_id: place for place, product_id in enumerate(ordered, start=1)}
+        await self.connection.execute(
+            update(products)
+            .where(products.c.store_id == store_id, products.c.id.in_(ordered))
+            .values(sort_order=case(positions, value=products.c.id))
+        )
 
     async def update(
         self, product_id: UUID, changes: ProductChanges, now: datetime
@@ -365,7 +375,9 @@ class SqlStorefrontReader:
             condition, score = matches(text)
             statement = statement.where(condition).order_by(score.desc())
         statement = statement.order_by(
-            storefront_products.c.created_at.desc(), storefront_products.c.product_id
+            storefront_products.c.sort_order,
+            storefront_products.c.created_at.desc(),
+            storefront_products.c.product_id,
         ).limit(limit)
         return [shop_product_from_row(row) for row in await self.connection.execute(statement)]
 

@@ -1,4 +1,6 @@
+import hashlib
 from datetime import datetime, timedelta, timezone
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
@@ -59,11 +61,28 @@ FLASHES = {
     "pin_unknown": "PIN code saved, but we do not know where it is, so distances are not shown.",
     "pin_invalid": "Enter a 6-digit PIN code that does not start with 0, like 560001.",
     "done": "Done.",
-    "bulk_placed": "Bulk order sent. The store will accept it or send a quote.",
+    "bulk_placed": "Maal parchi sent. The store will accept it or send a quote.",
     "request_sent": "Your request was sent. The store will answer here and in your notifications.",
     "visit_requested": "Visit requested. The store will confirm it.",
     "pickup_placed": "Order placed. We will tell you when it is ready; pay when you collect.",
     "uploaded": "Image uploaded.",
+}
+STAMPS = {
+    "added_to_cart": ("Added", "stamp-leaf"),
+    "saved": ("Saved", "stamp-leaf"),
+    "wishlisted": ("Saved", "stamp-leaf"),
+    "requested": ("Requested", "stamp-ink"),
+    "joined": ("Joined", "stamp-leaf"),
+    "password_changed": ("Changed", "stamp-leaf"),
+    "order_cancelled": ("Cancelled", "stamp-muted"),
+    "store_created": ("Opened", "stamp-gold"),
+    "email_verified": ("Verified", "stamp-leaf"),
+    "pin_saved": ("Saved", "stamp-leaf"),
+    "done": ("Done", "stamp-leaf"),
+    "bulk_placed": ("Sent", "stamp-ink"),
+    "request_sent": ("Sent", "stamp-ink"),
+    "visit_requested": ("Booked", "stamp-ink"),
+    "uploaded": ("Saved", "stamp-leaf"),
 }
 FLASH_COOKIE = "haatly_flash"
 PIN_COOKIE = "haatly_pin"
@@ -150,6 +169,21 @@ def here(request: Request) -> str:
     return safe_next(path)
 
 
+ASSETS = ("app.css", "app.js", "htmx.min.js", "vendor/motion.js")
+
+
+@cache
+def asset_version() -> str:
+    digest = hashlib.sha256()
+    for name in ASSETS:
+        digest.update((HERE / "static" / name).read_bytes())
+    return digest.hexdigest()[:12]
+
+
+def trade_words(text: str) -> str:
+    return text.replace("bulk order", "maal parchi").replace("Bulk order", "Maal parchi")
+
+
 def environment() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(TEMPLATES)),
@@ -162,12 +196,14 @@ def environment() -> Environment:
     env.filters["day"] = day
     env.filters["when"] = when
     env.filters["status"] = status_label
+    env.filters["trade_words"] = trade_words
     env.filters["urlquote"] = lambda value: quote(str(value), safe="")
     env.globals["CATEGORIES"] = CATEGORY_NAMES
     env.globals["COLOURS"] = COLOUR_SWATCHES
     env.globals["FABRICS"] = FABRICS
     env.globals["with_query"] = with_query
     env.globals["here"] = here
+    env.globals["asset_version"] = asset_version
     return env
 
 
@@ -192,6 +228,10 @@ def flash_of(request: Request) -> str | None:
     return FLASHES.get(request.cookies.get(FLASH_COOKIE, ""))
 
 
+def stamp_of(request: Request) -> tuple[str, str] | None:
+    return STAMPS.get(request.cookies.get(FLASH_COOKIE, ""))
+
+
 def flash_is_warning(request: Request) -> bool:
     return request.cookies.get(FLASH_COOKIE, "") in WARNING_FLASHES
 
@@ -206,7 +246,11 @@ def html(
 ) -> HTMLResponse:
     page = ENV.get_template(template)
     body = page.render(
-        request=request, flash=flash_of(request), flash_warning=flash_is_warning(request), **context
+        request=request,
+        flash=flash_of(request),
+        flash_warning=flash_is_warning(request),
+        stamp=stamp_of(request),
+        **context,
     )
     headers = security_headers(PAY_POLICY if pay else BASE_POLICY, private=True)
     response = HTMLResponse(body, status_code=status, headers=headers)

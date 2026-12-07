@@ -5,6 +5,7 @@ var STATIC = [
   "/static/app.css",
   "/static/app.js",
   "/static/htmx.min.js",
+  "/static/vendor/motion.js",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png"
 ];

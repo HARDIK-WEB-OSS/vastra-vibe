@@ -8,7 +8,7 @@
   <form method="post" action="/sell" class="mt-4 space-y-4">
     {{ ui.hidden_key(form_key) }}
     {{ ui.field("name", "Store name", value=values.get("name", ""), required=True, maxlength=80) }}
-    {{ ui.field("slug", "Web address", value=values.get("slug", ""), required=True, maxlength=40, hint="Your page will be haatly.in/s/your-address. Lowercase letters, numbers and dashes, like meera-handlooms.", pattern="[a-z0-9][a-z0-9-]{2,39}") }}
+    {{ ui.field("slug", "Web address", value=values.get("slug", ""), required=True, maxlength=40, hint="Your page will be haatly.in/s/your-address. Lowercase letters, numbers and dashes, like meera-handlooms.", pattern="[a-z0-9][a-z0-9\-]{2,39}") }}
     <fieldset>
       <legend class="label">What kind of business is it?</legend>
       <div class="mt-1 space-y-2">

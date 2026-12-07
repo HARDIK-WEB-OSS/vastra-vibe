@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from haatly.catalog.public import CATEGORY_NAMES
+from haatly.web.adapters.bag_routes import store_cards
 from haatly.web.adapters.context import VisitDep
 from haatly.web.adapters.forms import form_of, paise_of
 from haatly.web.adapters.internal import ApiFailure
@@ -205,13 +206,13 @@ async def store_page(slug: str, request: Request, visit: VisitDep) -> Response:
     store = await visit.api.maybe(f"/store-by-slug/{slug}")
     if store is None:
         return html(request, "errors/404.html", visit.page(), status=404)
-    page = await visit.api.maybe("/browse", {"store": store["id"], "limit": 48}) or {"items": []}
+    items = await store_cards(visit, store, "")
     membership = None
     if visit.signed_in:
         mine = await visit.api.every_or_none("/me/memberships")
         membership = next((m for m in mine if m["store_id"] == store["id"]), None)
     photos = await visit.api.maybe(f"/stores/{store['id']}/photos") or []
-    context = visit.page(store=store, page=page, membership=membership, photos=photos)
+    context = visit.page(store=store, items=items, membership=membership, photos=photos)
     return html(request, "shop/store.html", context)
 
 
@@ -258,54 +259,6 @@ async def wishlist(request: Request, visit: VisitDep) -> Response:
     ids = [("product", item["product_id"]) for item in items]
     covers = await visit.api.maybe("/products/covers", ids) if ids else {}
     return html(request, "shop/wishlist.html", visit.page(items=items, covers=covers or {}))
-
-
-@commerce.post("/bag/add")
-async def add_to_bag(request: Request, visit: VisitDep) -> Response:
-    visit.require()
-    form = await form_of(request)
-    variant = form.get("variant_id")
-    product = form.get("product_id")
-    if not variant:
-        return redirect(f"/p/{product}?pick=1")
-    quantity = max(1, min(10, form.number("quantity", 1)))
-    try:
-        await visit.api.write("PUT", "/me/cart", {"variant_id": variant, "quantity": quantity})
-    except ApiFailure:
-        return redirect(f"/p/{product}?unavailable=1")
-    return redirect("/bag", flash="added_to_cart")
-
-
-@commerce.get("/bag")
-async def bag(request: Request, visit: VisitDep) -> Response:
-    visit.require()
-    groups = await visit.api.get("/me/cart")
-    ids = [("product", line["product_id"]) for group in groups for line in group["lines"]]
-    covers = await visit.api.maybe("/products/covers", ids) if ids else {}
-    total = sum(group["total_paise"] for group in groups)
-    context = visit.page(groups=groups, covers=covers or {}, total=total)
-    return html(request, "shop/bag.html", context)
-
-
-@commerce.post("/bag/update")
-async def update_bag(request: Request, visit: VisitDep) -> Response:
-    visit.require()
-    form = await form_of(request)
-    picked = form.uuid("variant_id")
-    if picked is None:
-        return redirect("/bag")
-    variant = str(picked)
-    quantity = form.number("quantity", 1)
-    if quantity <= 0:
-        await visit.api.write("DELETE", f"/me/cart/{variant}")
-        return redirect("/bag", flash="removed")
-    body = {"variant_id": variant, "quantity": min(quantity, 10)}
-    try:
-        await visit.api.write("PUT", "/me/cart", body)
-    except ApiFailure:
-        await visit.api.write("DELETE", f"/me/cart/{variant}")
-        return redirect("/bag", flash="removed")
-    return redirect("/bag", flash="saved")
 
 
 def store_key(form_key: str, store_id: str) -> str:

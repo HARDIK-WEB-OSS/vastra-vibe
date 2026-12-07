@@ -5,12 +5,14 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from haatly.web.adapters.account_routes import message
+from haatly.web.adapters.bag_routes import covers_of
 from haatly.web.adapters.context import Visit, VisitDep
 from haatly.web.adapters.forms import Form, form_of, paise_of
 from haatly.web.adapters.internal import ApiFailure
 from haatly.web.adapters.render import html, redirect
 
 router = APIRouter(include_in_schema=False)
+OPEN_PICKUPS = ("placed", "accepted", "ready")
 commerce = APIRouter(include_in_schema=False)
 LOW = 3
 NAV = (
@@ -91,7 +93,7 @@ async def open_store(request: Request, visit: VisitDep) -> Response:
         if created and created.get("status") == "active"
         else "store_created_pending"
     )
-    return redirect("/seller/store", flash=flash, cookies=visit.api.set_cookies)
+    return redirect("/seller/products/new?first=1", flash=flash, cookies=visit.api.set_cookies)
 
 
 @router.get("/seller")
@@ -110,10 +112,14 @@ async def dashboard(request: Request, visit: VisitDep) -> Response:
         statement = await visit.api.maybe("/seller/payouts")
     products = await visit.api.maybe("/seller/products") or []
     attention = await visit.api.maybe("/seller/attention") or {}
+    pickups = [
+        p for p in await visit.api.maybe("/seller/pickups") or [] if p["status"] in OPEN_PICKUPS
+    ]
     context = seller_page(
         visit,
         "/seller",
         attention=attention,
+        pickups=pickups[:6],
         pending=pending,
         to_ship=to_ship,
         low=low,
@@ -191,9 +197,13 @@ async def products(request: Request, visit: VisitDep) -> Response:
     if (blocked := await guard(visit)) is not None:
         return blocked
     found = await visit.api.get("/seller/products")
-    ids = [("product", p["id"]) for p in found]
-    covers = await visit.api.maybe("/products/covers", ids) if ids else {}
-    context = seller_page(visit, "/seller/products", products=found, covers=covers or {})
+    ids = [p["id"] for p in found]
+    covers = await covers_of(visit, ids)
+    levels: dict[str, Any] = {}
+    if visit.checkout:
+        stock = await visit.api.maybe("/seller/stock") or []
+        levels = {row["variant_id"]: row for row in stock}
+    context = seller_page(visit, "/seller/products", products=found, covers=covers, levels=levels)
     return html(request, "seller/products.html", context)
 
 
@@ -221,12 +231,28 @@ async def create_product(request: Request, visit: VisitDep) -> Response:
         return blocked
     form = await form_of(request)
     body = product_body(form)
+    price = paise_of(form.get("price"))
+    if form.get("price") and price is None:
+        context = seller_page(
+            visit, "/seller/products", error="Enter a price like 1499 or 1499.50.", values=body
+        )
+        return html(request, "seller/new_product.html", context, status=400)
     try:
         created = await visit.api.write("POST", "/seller/products", body)
     except ApiFailure as failure:
         context = seller_page(visit, "/seller/products", error=message(failure), values=body)
         return html(request, "seller/new_product.html", context, status=400)
-    return redirect(f"/seller/products/{created['id']}", flash="saved")
+    back = f"/seller/products/{created['id']}"
+    if price is None:
+        return redirect(back, flash="saved")
+    option = {"label": form.get("label") or "Standard", "price_paise": price}
+    try:
+        await visit.api.write("POST", f"/seller/products/{created['id']}/variants", option)
+        if form.checked("publish"):
+            await visit.api.write("PATCH", back, {"status": "active"})
+    except ApiFailure as failure:
+        return redirect(f"{back}?error={failure.code}")
+    return redirect(f"{back}#images", flash="saved")
 
 
 @router.get("/seller/products/{product_id}")

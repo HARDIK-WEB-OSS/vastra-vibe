@@ -24,6 +24,7 @@ from haatly.catalog.domain.model import (
     MAX_SIZE_LENGTH,
     InvalidAttributeError,
     InvalidPriceError,
+    InvalidProductOrderError,
     Product,
     ProductChanges,
     ProductDraft,
@@ -63,6 +64,9 @@ Colour = Annotated[str, one_of(COLOURS), Field(json_schema_extra={"enum": list(C
 FilterList = Annotated[list[str], Query(max_length=20)]
 
 
+MAX_ORDERED_PRODUCTS = 1000
+
+
 class NewProduct(BaseModel):
     model_config = examples({"title": "{new_name}", "description": "{new_name}"})
     title: TitleText
@@ -88,6 +92,11 @@ class NewVariant(BaseModel):
     price_paise: PricePaise
     size: SizeText | None = None
     colour: Colour | None = None
+
+
+class ProductOrder(BaseModel):
+    model_config = examples({"product_ids": ["{product_id}"]})
+    product_ids: list[UUID] = Field(min_length=1, max_length=MAX_ORDERED_PRODUCTS)
 
 
 class VariantPatch(BaseModel):
@@ -198,6 +207,7 @@ def catalog_of(request: Request) -> Catalog:
 
 CatalogDep = Annotated[Catalog, Depends(catalog_of)]
 NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "not_found", "not found")
+INVALID_ORDER = ApiError(422, "invalid_order", "list each of your products at most once")
 INVALID_PRICE = ApiError(422, "validation_error", "price is out of range")
 
 router = APIRouter()
@@ -226,7 +236,17 @@ async def found[T](work: Any) -> T:
         raise INVALID_PRICE from error
     except InvalidAttributeError as error:
         raise ApiError(422, "validation_error", f"unknown {error}") from error
+    except InvalidProductOrderError as error:
+        raise INVALID_ORDER from error
     return result
+
+
+@router.put("/seller/products/order")
+async def arrange_products(
+    body: ProductOrder, context: SellerContextDep, catalog: CatalogDep
+) -> list[SellerProductOut]:
+    arranged: list[SellerProduct] = await found(catalog.arrange(context, body.product_ids))
+    return [SellerProductOut.of(item) for item in arranged]
 
 
 @router.get("/seller/products/{product_id}")

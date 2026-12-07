@@ -1,0 +1,12 @@
+{% import "ui.html" as ui %}
+{% if items %}
+{% for item in items %}{{ ui.product_card(item, show_store=False) }}{% endfor %}
+{% else %}
+<div class="col-span-full" data-empty>
+  {% if q %}
+  {{ ui.empty("Nothing matches “" ~ q ~ "”", "Try another word, like a fabric or a colour.") }}
+  {% else %}
+  {{ ui.empty("No products yet", "This store has not published products you can see.") }}
+  {% endif %}
+</div>
+{% endif %}

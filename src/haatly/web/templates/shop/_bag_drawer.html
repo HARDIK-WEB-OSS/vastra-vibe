@@ -1,0 +1,28 @@
+{% import "ui.html" as ui %}
+<div class="flex min-h-full flex-col" data-bag-drawer data-count="{{ count }}">
+  {% if error %}<div class="px-5 pt-4">{{ ui.error(error) }}</div>{% endif %}
+  {% if groups %}
+  <div class="flex-1 space-y-6 px-5 py-5">
+    {% include "shop/_bag_lines.html" %}
+  </div>
+  <div class="sticky bottom-0 border-t border-rule bg-paper px-5 py-4">
+    <p class="flex items-baseline justify-between text-sm"><span>Bag total</span><span class="ledger text-lg font-semibold">{{ total | rupees }}</span></p>
+    {% if visit.checkout and total > 0 %}
+    <a href="/checkout" class="btn-accent mt-3 w-full">Place order</a>
+    {% else %}
+    <div class="mt-3 flex items-center gap-3 rounded-[var(--radius-sheet)] border border-dashed border-rule-strong px-3 py-2.5" role="note">
+      <span class="stamp stamp-gold shrink-0">Soon</span>
+      <p class="text-xs text-gray-700"><strong class="text-ink">Checkout coming soon.</strong> For now, order to pick up and pay at the store.</p>
+    </div>
+    {% endif %}
+    <a href="/bag" class="link mt-3 block text-center text-sm">Open full bag</a>
+  </div>
+  {% else %}
+  <div class="flex flex-1 flex-col items-center justify-center gap-3 px-8 py-16 text-center">
+    <span class="stamp stamp-muted">Khali</span>
+    <p class="display mt-2 text-3xl">Your bag is empty</p>
+    <p class="text-sm text-gray-700">Open a store you belong to and add something you like.</p>
+    <a href="/account/memberships" class="btn-outline mt-2">Your stores</a>
+  </div>
+  {% endif %}
+</div>

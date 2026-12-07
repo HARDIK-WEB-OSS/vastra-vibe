@@ -2,56 +2,78 @@
 {% import "ui.html" as ui %}
 {% block title %}Shop local textiles{% endblock %}
 {% block main %}
-<section class="overflow-hidden rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 px-6 py-10 text-white sm:px-10 sm:py-14">
-  <p class="text-sm font-semibold uppercase tracking-widest text-brand-100">From the weavers near you</p>
-  <h1 class="mt-2 max-w-xl text-3xl font-extrabold leading-tight sm:text-4xl">Handpicked sarees, kurtas and fabrics from local stores you trust</h1>
-  <form action="/pin" method="post" class="mt-6 flex max-w-md gap-2">
-    <input type="hidden" name="next" value="/">
-    <label for="pin-hero" class="sr-only">Your PIN code</label>
-    <input id="pin-hero" name="pin_code" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" required placeholder="{{ visit.pin or 'Enter your PIN code' }}" class="field flex-1 border-0 text-ink">
-    <button type="submit" class="btn bg-white text-brand-800 hover:bg-brand-50">Find stores</button>
-  </form>
-</section>
-
-<section class="mt-10" aria-labelledby="cat-title">
-  <h2 id="cat-title" class="mb-4 text-lg font-bold uppercase tracking-wide">Shop by category</h2>
-  <ul class="grid grid-cols-3 gap-3 sm:grid-cols-5">
-    {% for slug, name in CATEGORIES.items() if slug != "other" %}
-    <li>
-      <a href="/c/{{ slug }}" class="flex aspect-square flex-col items-center justify-center rounded-lg bg-gradient-to-br from-brand-50 to-amber-50 p-2 text-center text-sm font-semibold text-brand-800 hover:from-brand-100">{{ name }}</a>
-    </li>
+{% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
+{% set covers = arrivals | selectattr("cover") | list %}
+<section class="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]" aria-labelledby="home-title">
+  <div>
+    <p class="eyebrow">Your neighbourhood haat</p>
+    <h1 id="home-title" class="mt-3 text-5xl leading-[1.02] text-ink sm:text-7xl">Shop from the stores you know, <span class="italic text-brand-700">on account.</span></h1>
+    <p class="mt-5 max-w-md text-[15px] leading-relaxed text-gray-700">Join the sarees, kurtas and fabric stores near you. See members' prices, keep a bag, and pick up at the counter like you always have.</p>
+    <form action="/pin" method="post" class="mt-7 flex max-w-md gap-2">
+      <input type="hidden" name="next" value="/">
+      <label for="pin-hero" class="sr-only">Your PIN code</label>
+      <input id="pin-hero" name="pin_code" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" required placeholder="{{ visit.pin or 'Your PIN code' }}" class="field ledger flex-1 tracking-[0.2em]">
+      <button type="submit" class="btn-accent">Find stores</button>
+    </form>
+  </div>
+  {% if covers %}
+  <div class="grid grid-cols-6 gap-3" aria-label="New on the shelves">
+    {% for item in covers[:3] %}
+    <a href="/p/{{ item.id }}" data-quick="{{ item.id }}" class="ticket {{ 'col-span-4 row-span-2' if loop.first else 'col-span-2' }}">
+      <div class="ticket-photo h-full {{ '' if loop.first else 'aspect-[3/4]' }}"><img src="{{ item.cover }}" alt="{{ item.title }}" data-quick-img{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}></div>
+    </a>
     {% endfor %}
-  </ul>
+  </div>
+  {% endif %}
 </section>
 
-<section class="mt-10" aria-labelledby="near-title">
-  <h2 id="near-title" class="mb-4 text-lg font-bold uppercase tracking-wide">Stores near {{ visit.pin or "you" }}</h2>
-  {% if nearby %}
-  <ul class="flex gap-3 overflow-x-auto pb-2">
-    {% for store in nearby %}
-    <li class="w-56 shrink-0">
-      <a href="/s/{{ store.slug }}" class="card block p-4 hover:border-brand-700">
-        <p class="truncate font-bold text-ink">{{ store.name }}</p>
-        <p class="mt-1 text-sm text-gray-700">{{ "%.1f" | format(store.distance_km) }} km away{% if store.city %} · {{ store.city }}{% endif %}</p>
+<section class="mt-16" aria-labelledby="cat-title">
+  <p class="eyebrow">The index</p>
+  <h2 id="cat-title" class="display mb-4 mt-1 text-4xl">Shop by category</h2>
+  <ol class="grid border-t border-rule sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
+    {% for slug, name in CATEGORIES.items() if slug != "other" %}
+    <li class="border-b border-rule">
+      <a href="/c/{{ slug }}" class="group flex min-h-14 items-baseline gap-4 py-3">
+        <span class="ledger text-xs text-brand-700">{{ "%02d" | format(loop.index) }}</span>
+        <span class="display text-2xl text-ink transition group-hover:translate-x-1 group-hover:text-brand-700">{{ name }}</span>
+        <span class="ml-auto text-gray-500 transition group-hover:translate-x-1 group-hover:text-brand-700" aria-hidden="true">→</span>
       </a>
     </li>
     {% endfor %}
-  </ul>
-  {% elif visit.pin %}
-  <p class="text-sm text-gray-700">No stores deliver around {{ visit.pin }} yet.</p>
-  {% else %}
-  <p class="text-sm text-gray-700">Enter your PIN code above to see stores around you.</p>
-  {% endif %}
-  <p class="mt-3"><a class="link" href="/stores">See all stores, by type and distance</a></p>
+  </ol>
 </section>
 
-<section class="mt-10" aria-labelledby="new-title">
-  <div class="mb-4 flex items-end justify-between">
-    <h2 id="new-title" class="text-lg font-bold uppercase tracking-wide">New arrivals</h2>
+<section class="mt-16" aria-labelledby="near-title">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="eyebrow">Khatas near {{ visit.pin or "you" }}</p>
+      <h2 id="near-title" class="display mt-1 text-4xl">Stores near you</h2>
+    </div>
+    <a class="link text-sm" href="/stores">All stores, by type and distance</a>
+  </div>
+  {% if nearby %}
+  <ul class="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+    {% for store in nearby %}
+    <li class="w-60 shrink-0 snap-start">{% include "shop/_khata_card.html" %}</li>
+    {% endfor %}
+  </ul>
+  {% elif visit.pin %}
+  <p class="text-sm text-gray-700">No stores near {{ visit.pin }} have set their location yet. <a class="link" href="/stores">Browse all stores</a>.</p>
+  {% else %}
+  <p class="text-sm text-gray-700">Enter your PIN code above to see the stores around you.</p>
+  {% endif %}
+</section>
+
+<section class="mt-16" aria-labelledby="new-title">
+  <div class="double-rule mb-6 flex items-end justify-between pb-3">
+    <div>
+      <p class="eyebrow">Fresh on the shelves</p>
+      <h2 id="new-title" class="display mt-1 text-4xl">New arrivals</h2>
+    </div>
     <a href="/search?sort=newest" class="link text-sm">View all</a>
   </div>
   {% if arrivals %}
-  <div class="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
+  <div class="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4">
     {% for item in arrivals %}{{ ui.product_card(item) }}{% endfor %}
   </div>
   {% else %}
@@ -59,8 +81,8 @@
   {% endif %}
 </section>
 
-<section class="mt-10" aria-labelledby="recent-title" id="recently-viewed" hidden>
-  <h2 id="recent-title" class="mb-4 text-lg font-bold uppercase tracking-wide">Recently viewed</h2>
-  <div id="recent-items" class="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4"></div>
+<section class="mt-16" aria-labelledby="recent-title" id="recently-viewed" hidden>
+  <h2 id="recent-title" class="display mb-5 text-3xl">Recently viewed</h2>
+  <div id="recent-items" class="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-4 sm:gap-x-5"></div>
 </section>
 {% endblock %}

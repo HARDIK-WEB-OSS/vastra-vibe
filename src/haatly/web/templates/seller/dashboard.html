@@ -3,30 +3,73 @@
 {% block title %}Seller dashboard{% endblock %}
 {% block panel %}
 {% if store.status == "pending" and visit.settings.store_approval == "manual" %}
-<p class="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">Your store is waiting for an administrator to approve it. Add products now; buyers see them once it is approved and you publish it in <a href="/seller/store" class="underline">Store settings</a>.</p>
+<p class="mb-6 rounded-[var(--radius-sheet)] border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-amber-900">Your store is waiting for an administrator to approve it. Add products now; buyers see them once it is approved and you publish it in <a href="/seller/store" class="underline">Store settings</a>.</p>
 {% elif store.status == "pending" %}
-<p class="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">Your store is not active yet. Add products now, and <a href="mailto:{{ visit.settings.support_email }}" class="underline">contact support</a> if it is still not active within a day.</p>
+<p class="mb-6 rounded-[var(--radius-sheet)] border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-amber-900">Your store is not active yet. Add products now, and <a href="mailto:{{ visit.settings.support_email }}" class="underline">contact support</a> if it is still not active within a day.</p>
 {% elif store.status == "active" and not store.is_published %}
-<p class="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">Your store is approved. Add products, then publish it in <a href="/seller/store" class="underline">Store settings</a> so buyers can find it.</p>
+<p class="mb-6 rounded-[var(--radius-sheet)] border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-amber-900">Your store is approved. Add products, then publish it in <a href="/seller/store" class="underline">Store settings</a> so buyers can find it.</p>
 {% endif %}
-<h2 class="mb-3 text-sm font-bold uppercase tracking-wide">Needs your attention</h2>
-<div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-  {% for href, label, count in [("/seller/pickups", "Pickup orders to handle", attention.get("pickups", 0)), ("/seller/requests", "Product requests to answer", attention.get("requests", 0)), ("/seller/visits", "Visits to confirm", attention.get("visits", 0)), ("/seller/members", "Join requests", pending | length)] %}
-  <a href="{{ href }}" class="card p-4 hover:border-gray-500{% if count %} border-brand-700 bg-brand-50{% endif %}"><p class="text-sm text-gray-700">{{ label }}</p><p class="text-2xl font-bold">{{ count }}</p></a>
-  {% endfor %}
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="eyebrow">Today's khata</p>
+    <h1 class="mt-1 text-4xl text-ink sm:text-5xl">{{ store.name }}</h1>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="/seller/products/new" class="btn-accent">Add a product</a>
+    <a href="/seller/members" class="btn-outline">Invite members</a>
+  </div>
 </div>
-<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-  <a href="/seller/products" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Products</p><p class="text-2xl font-bold">{{ products | length }}</p></a>
-  {% if visit.checkout %}
-  <a href="/seller/orders?status=paid" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Orders to ship</p><p class="text-2xl font-bold">{{ to_ship | length }}</p></a>
-  <a href="/seller/stock" class="card p-4 hover:border-gray-500"><p class="text-sm text-gray-700">Low stock</p><p class="text-2xl font-bold">{{ low | length }}</p></a>
-  {% if statement %}
-  <a href="/seller/payouts" class="card p-4 hover:border-gray-500 sm:col-span-2"><p class="text-sm text-gray-700">Ready for payout</p><p class="text-2xl font-bold">{{ statement.ready_paise | rupees }}</p><p class="text-xs text-gray-700">{{ statement.ready_orders }} completed order(s)</p></a>
+
+<section class="card mt-8 p-5" aria-labelledby="attention-title">
+  <h2 id="attention-title" class="eyebrow">Needs your attention</h2>
+  <ul class="mt-2">
+    {% for href, label, count in [("/seller/pickups", "Pickup orders to handle", attention.get("pickups", 0)), ("/seller/requests", "Product requests to answer", attention.get("requests", 0)), ("/seller/visits", "Visits to confirm", attention.get("visits", 0)), ("/seller/members", "Join requests", pending | length)] %}
+    <li><a href="{{ href }}" class="group flex min-h-8 items-baseline gap-3 py-0.5 text-sm"><span class="group-hover:text-brand-700">{{ label }}</span><span class="flex-1 translate-y-[-0.3rem] border-b border-dotted border-rule-strong" aria-hidden="true"></span><span class="ledger text-base {{ 'font-semibold text-brand-700' if count else 'text-gray-500' }}">{{ count }}</span></a></li>
+    {% endfor %}
+    <li><a href="/seller/products" class="group flex min-h-8 items-baseline gap-3 py-0.5 text-sm"><span class="group-hover:text-brand-700">Products in your store</span><span class="flex-1 translate-y-[-0.3rem] border-b border-dotted border-rule-strong" aria-hidden="true"></span><span class="ledger text-base">{{ products | length }}</span></a></li>
+    {% if visit.checkout %}
+    <li><a href="/seller/orders?status=paid" class="group flex min-h-8 items-baseline gap-3 py-0.5 text-sm"><span class="group-hover:text-brand-700">Orders to ship</span><span class="flex-1 translate-y-[-0.3rem] border-b border-dotted border-rule-strong" aria-hidden="true"></span><span class="ledger text-base">{{ to_ship | length }}</span></a></li>
+    <li><a href="/seller/stock" class="group flex min-h-8 items-baseline gap-3 py-0.5 text-sm"><span class="group-hover:text-brand-700">Low stock</span><span class="flex-1 translate-y-[-0.3rem] border-b border-dotted border-rule-strong" aria-hidden="true"></span><span class="ledger text-base">{{ low | length }}</span></a></li>
+    {% if statement %}
+    <li><a href="/seller/payouts" class="group flex min-h-8 items-baseline gap-3 py-0.5 text-sm"><span class="group-hover:text-brand-700">Ready for payout</span><span class="flex-1 translate-y-[-0.3rem] border-b border-dotted border-rule-strong" aria-hidden="true"></span><span class="ledger text-base">{{ statement.ready_paise | rupees }}</span></a></li>
+    {% endif %}
+    {% endif %}
+  </ul>
+</section>
+
+<section class="mt-10" aria-labelledby="parchis-title">
+  <div class="double-rule flex items-end justify-between gap-3 pb-3">
+    <div>
+      <p class="eyebrow">Incoming</p>
+      <h2 id="parchis-title" class="display mt-1 text-3xl">Parchis</h2>
+    </div>
+    <a href="/seller/pickups" class="link text-sm">All pickup orders</a>
+  </div>
+  {% if pickups or to_ship %}
+  <ul class="mt-6 grid gap-6 xl:grid-cols-2">
+    {% for order in pickups %}
+    <li>{% with seller=True, actions=True %}{% include "parchi/_pickup.html" %}{% endwith %}</li>
+    {% endfor %}
+    {% for order in to_ship %}
+    <li>
+      <a href="/seller/orders/{{ order.id }}" class="parchi-wrap block">
+        <div class="parchi">
+          <div class="parchi-stamp"><span class="stamp">New</span></div>
+          <p class="eyebrow">Online order · paid</p>
+          <p class="ledger mt-1 text-lg font-semibold">No. {{ order.id[:8] }}</p>
+          <p class="ledger text-xs text-gray-600">{{ order.placed_at | when }}</p>
+          <ul class="mt-1">
+            {% for line in order.lines %}<li class="parchi-line"><span class="font-sans text-[13px]">{{ line.label }}</span><span class="text-gray-600">×{{ line.quantity }}</span><span class="leader" aria-hidden="true"></span><span>{{ (line.unit_price_paise * line.quantity) | rupees }}</span></li>{% endfor %}
+            <li class="parchi-line mt-1 border-t border-ink/70 pt-1 font-semibold"><span class="font-sans text-[13px]">Total · PIN {{ order.delivery_pin }}</span><span class="leader" aria-hidden="true"></span><span>{{ order.total_paise | rupees }}</span></li>
+          </ul>
+        </div>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="mt-6">{{ ui.empty("No new parchis", "When a member orders to pick up, the slip lands here for you to accept.") }}</div>
   {% endif %}
-  {% endif %}
-</div>
-<div class="mt-6 flex flex-wrap gap-3">
-  <a href="/seller/products/new" class="btn-primary">Add a product</a>
-  <a href="/seller/members" class="btn-outline">Invite members</a>
-</div>
+</section>
 {% endblock %}

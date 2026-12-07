@@ -6,6 +6,7 @@ from fastapi.responses import Response
 from haatly.web.adapters import (
     account_routes,
     admin_routes,
+    bag_routes,
     dev_routes,
     engagement_routes,
     pwa_routes,
@@ -23,6 +24,7 @@ CORE_PAGES = (
     pwa_routes.router,
     account_routes.router,
     shop_routes.router,
+    bag_routes.router,
     seller_routes.router,
     engagement_routes.router,
     trade_routes.router,

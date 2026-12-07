@@ -60,6 +60,10 @@ class InvalidPriceError(ValueError):
     pass
 
 
+class InvalidProductOrderError(ValueError):
+    pass
+
+
 class InvalidAttributeError(ValueError):
     pass
 

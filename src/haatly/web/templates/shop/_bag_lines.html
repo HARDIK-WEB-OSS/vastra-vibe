@@ -1,0 +1,52 @@
+{% import "ui.html" as ui %}
+{% for group in groups %}
+<section class="parchi-wrap" aria-label="{{ group.store_name or 'Store' }}">
+  <div class="parchi pb-5">
+    <p class="eyebrow">Bag from</p>
+    <h3 class="display text-2xl leading-tight text-ink">{{ group.store_name or "A store" }}</h3>
+    <ul class="mt-3 space-y-3">
+      {% for line in group.lines %}
+      <li class="flex gap-3" data-line="{{ line.variant_id }}">
+        <a href="/p/{{ line.product_id }}" class="h-20 w-15 shrink-0 overflow-hidden rounded-sm bg-paper-deep">
+          {% if covers.get(line.product_id) %}<img src="{{ covers.get(line.product_id) }}" alt="" class="h-full w-full object-cover" loading="lazy">{% endif %}
+        </a>
+        <div class="min-w-0 flex-1 text-sm">
+          <p class="truncate font-medium text-ink">{{ line.title or "No longer available" }}</p>
+          {% if line.label %}<p class="truncate text-xs text-gray-600">{{ line.label }}</p>{% endif %}
+          <div class="mt-1.5 flex items-center justify-between gap-2">
+            {% if line.available %}
+            <form method="post" action="/bag/update" class="flex items-center rounded-full border border-rule-strong bg-sheet" data-bag-form>
+              <input type="hidden" name="variant_id" value="{{ line.variant_id }}">
+              <button name="quantity" value="{{ line.quantity - 1 }}" class="ledger grid h-9 w-9 place-items-center rounded-full text-base active:scale-90" aria-label="One less {{ line.title }}">−</button>
+              <span class="ledger w-6 text-center text-sm" aria-label="Quantity {{ line.quantity }}">{{ line.quantity }}</span>
+              <button name="quantity" value="{{ line.quantity + 1 }}" class="ledger grid h-9 w-9 place-items-center rounded-full text-base active:scale-90"{% if line.quantity >= 10 %} disabled{% endif %} aria-label="One more {{ line.title }}">+</button>
+            </form>
+            <span class="ledger text-sm">{{ (line.price_paise * line.quantity) | rupees }}</span>
+            {% else %}
+            <span class="stamp stamp-muted">Unavailable</span>
+            <form method="post" action="/bag/update" data-bag-form>
+              <input type="hidden" name="variant_id" value="{{ line.variant_id }}">
+              <button name="quantity" value="0" class="btn-ghost min-h-9 px-2 text-xs">Remove</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="parchi-line mt-3 border-t border-ink/70 pt-1 font-semibold"><span class="font-sans text-[13px]">Store total</span><span class="leader" aria-hidden="true"></span><span>{{ group.total_paise | rupees }}</span></p>
+    {% if group.total_paise > 0 %}
+    {% if group.store_id in members %}
+    <form method="post" action="/bag/pickup" class="mt-4 space-y-2" data-pickup-form>
+      <input type="hidden" name="store_id" value="{{ group.store_id }}">
+      <label for="pn-{{ group.store_id }}" class="sr-only">Note for {{ group.store_name }}</label>
+      <input id="pn-{{ group.store_id }}" name="note" maxlength="500" placeholder="Note for the store, like when you will come" class="field py-2 text-sm">
+      <button class="btn-primary w-full">Order to pick up · pay at the store</button>
+    </form>
+    {% else %}
+    <p class="mt-4 text-xs text-gray-700">Members of {{ group.store_name or "this store" }} can order this to pick up and pay at the store.</p>
+    {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endfor %}

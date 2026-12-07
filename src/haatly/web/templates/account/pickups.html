@@ -2,33 +2,27 @@
 {% import "ui.html" as ui %}
 {% block title %}Pickup orders{% endblock %}
 {% block main %}
-{{ ui.section_title("Pickup orders", "Order online, collect at the store and pay there. No online payment.") }}
+{{ ui.section_title("Your parchis", "Order online, collect at the store and pay there. No online payment.", "Pickup orders") }}
 {{ ui.error(error) }}
+{% set placed = request.query_params.get("placed", "") %}
 {% if items %}
-<ul class="space-y-3">
+<ul class="grid gap-6 md:grid-cols-2">
   {% for order in items %}
-  <li class="card p-4">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <p class="font-bold text-ink">Order {{ order.code }} · {{ order.store_name }}</p>
-        <p class="text-sm text-gray-700">Placed {{ order.created_at | when }}</p>
-      </div>
-      {{ ui.status_badge(order.status) }}
-    </div>
-    <ul class="mt-3 divide-y divide-gray-100 text-sm">
-      {% for line in order.lines %}
-      <li class="flex justify-between gap-3 py-1.5"><span><a class="link" href="/p/{{ line.product_id }}">{{ line.title }}</a> · {{ line.label }} × {{ line.quantity }}</span><span>{{ (line.unit_paise * line.quantity) | rupees }}</span></li>
-      {% endfor %}
-    </ul>
-    <p class="mt-2 flex justify-between border-t border-gray-200 pt-2 font-bold"><span>Pay at the store</span><span>{{ order.total_paise | rupees }}</span></p>
-    {% if order.status == "ready" %}<p class="mt-3 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-900">Ready. Show order code {{ order.code }} at the counter and pay there.</p>{% endif %}
-    {% if order.reply %}<p class="mt-3 rounded-md bg-brand-50 p-3 text-sm"><span class="font-semibold">The store says:</span> {{ order.reply }}</p>{% endif %}
-    {% if order.status == "cancelled" %}<p class="mt-2 text-sm text-gray-700">Cancelled by {{ "you" if order.cancelled_by == "buyer" else "the store" }}.</p>{% endif %}
-    {% if order.status == "placed" %}<div class="mt-3">{{ ui.post_button("/account/pickups/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order?") }}</div>{% endif %}
-  </li>
+  <li>{% with seller=False, actions=True %}{% include "parchi/_pickup.html" %}{% endwith %}</li>
   {% endfor %}
 </ul>
+{% for order in items if order.id == placed %}
+<aside id="parchi-unroll" class="fixed inset-y-0 right-0 z-[60] flex w-[min(26rem,100vw)] flex-col justify-center overflow-y-auto border-l border-rule bg-paper p-5 shadow-lift" aria-labelledby="unroll-title" data-unroll>
+  <div class="relative">
+    <p class="eyebrow">Sent</p>
+    <p id="unroll-title" class="display mb-5 mt-1 text-4xl leading-tight text-ink">Your parchi is with {{ order.store_name or "the store" }}</p>
+    {% with seller=False, actions=False %}{% include "parchi/_pickup.html" %}{% endwith %}
+    <p class="mt-4 text-sm text-gray-700">The store will accept it and tell you when it is ready. Pay at the counter when you collect.</p>
+    <button type="button" class="btn-primary mt-5 w-full" data-unroll-close>Done</button>
+  </div>
+</aside>
+{% endfor %}
 {% else %}
-{{ ui.empty("No pickup orders yet", "On a product from a store you belong to, choose “Order to pick up”.", "/account/memberships", "Your stores") }}
+{{ ui.empty("No pickup orders yet", "Add things to your bag from a store you belong to, then choose “Order to pick up”.", "/account/memberships", "Your stores") }}
 {% endif %}
 {% endblock %}

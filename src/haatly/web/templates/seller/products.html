@@ -2,23 +2,66 @@
 {% import "ui.html" as ui %}
 {% block title %}Products{% endblock %}
 {% block panel %}
-<div class="mb-4 flex items-center justify-between">
-  <h1 class="text-xl font-bold">Products</h1>
-  <a href="/seller/products/new" class="btn-primary">Add a product</a>
+<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="eyebrow">Your shelf</p>
+    <h1 class="mt-1 text-4xl text-ink">Products</h1>
+    {% if products | length > 1 %}<p class="mt-2 text-sm text-gray-700">Drag <span aria-hidden="true">⠿</span> to set the order buyers see on your store. Change a price and press Enter to save it.</p>{% endif %}
+  </div>
+  <a href="/seller/products/new" class="btn-accent">Add a product</a>
 </div>
 {% if products %}
-<ul class="divide-y divide-gray-200 rounded-lg border border-gray-200">
+<p class="sr-only" id="reorder-help">To move a product, focus its handle and press the up or down arrow key.</p>
+<p class="mb-3 flex min-h-6 items-center gap-2 text-sm" aria-live="polite" data-order-status></p>
+<ol class="card divide-y divide-rule overflow-hidden" data-reorder>
   {% for product in products %}
-  <li>
-    <a href="/seller/products/{{ product.id }}" class="flex items-center gap-4 p-3 hover:bg-gray-50">
-      <span class="h-16 w-12 shrink-0 overflow-hidden rounded bg-gray-100">{% if covers.get(product.id) %}<img src="{{ covers.get(product.id) }}" alt="" class="h-full w-full object-cover" loading="lazy">{% endif %}</span>
-      <span class="flex-1 text-sm"><strong>{{ product.title }}</strong><br><span class="text-gray-700">{{ CATEGORIES[product.category] }} · {{ product.variants | length }} option(s){% if product.visibility == "members" %} · members only{% endif %}</span></span>
-      {{ ui.status_badge(product.status) }}
-    </a>
+  <li class="drag-row bg-sheet" data-id="{{ product.id }}">
+    <div class="flex items-center gap-3 p-3">
+      <button type="button" class="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded text-gray-500 hover:bg-paper-deep hover:text-ink active:cursor-grabbing" data-handle aria-label="Move {{ product.title }}" aria-describedby="reorder-help">
+        <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+      </button>
+      <span class="ledger w-6 shrink-0 text-right text-xs text-gray-500" data-position>{{ loop.index }}</span>
+      <a href="/seller/products/{{ product.id }}" class="h-16 w-12 shrink-0 overflow-hidden rounded-sm bg-paper-deep">{% if covers.get(product.id) %}<img src="{{ covers.get(product.id) }}" alt="" class="h-full w-full object-cover" loading="lazy">{% endif %}</a>
+      <div class="min-w-0 flex-1 text-sm">
+        <a href="/seller/products/{{ product.id }}" class="block truncate font-medium text-ink hover:text-brand-700">{{ product.title }}</a>
+        <p class="truncate text-xs text-gray-600">{{ CATEGORIES[product.category] }} · {{ product.variants | length }} option(s){% if product.visibility == "members" %} · members only{% endif %}</p>
+      </div>
+      <span class="hidden sm:inline-flex">{{ ui.status_badge(product.status) }}</span>
+    </div>
+    {% if product.variants %}
+    <ul class="border-t border-dashed border-rule bg-paper/60 px-3 py-2 sm:pl-[5.5rem]">
+      {% for variant in product.variants %}
+      <li class="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5 text-sm">
+        <span class="min-w-24 flex-1 truncate text-gray-700">{{ variant.size or variant.label }}{% if variant.colour %} · {{ variant.colour }}{% endif %}</span>
+        {% set paise = variant.price_paise or 0 %}
+        {% set shown = "" if not paise else ((paise // 100) | string if paise % 100 == 0 else "%.2f" | format(paise / 100)) %}
+        <form method="post" action="/seller/variants/{{ variant.id }}" class="flex items-center gap-1.5" data-inline-price="{{ variant.id }}">
+          <input type="hidden" name="product_id" value="{{ product.id }}">
+          <input type="hidden" name="label" value="{{ variant.label }}">
+          <input type="hidden" name="size" value="{{ variant.size or '' }}">
+          <input type="hidden" name="colour" value="{{ variant.colour or '' }}">
+          <label for="ip-{{ variant.id }}" class="text-xs text-gray-600">Price ₹</label>
+          <input id="ip-{{ variant.id }}" name="price" inputmode="decimal" value="{{ shown }}" data-original="{{ shown }}" class="field ledger w-28 py-1.5 text-right text-sm">
+          <noscript><button class="btn-ghost min-h-9 px-2 text-xs">Save</button></noscript>
+        </form>
+        {% if visit.checkout %}
+        {% set level = levels.get(variant.id, {"available": 0, "on_hand": 0}) %}
+        <form method="post" action="/seller/variants/{{ variant.id }}/stock" class="flex items-center gap-1.5" data-inline-stock="{{ variant.id }}" data-on-hand="{{ level.on_hand }}">
+          <input type="hidden" name="back" value="/seller/products">
+          <input type="hidden" name="kind" value="receipt">
+          {{ ui.hidden_key(form_key) }}
+          <label for="is-{{ variant.id }}" class="text-xs text-gray-600">In stock</label>
+          <input id="is-{{ variant.id }}" name="set_to" type="number" min="0" max="100000" value="{{ level.on_hand }}" class="field w-20 py-1.5 text-right text-sm">
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
   </li>
   {% endfor %}
-</ul>
+</ol>
 {% else %}
-{{ ui.empty("No products yet", "Add your first product with photos, sizes and prices.", "/seller/products/new", "Add a product") }}
+{{ ui.empty("No products yet", "Add your first product with a photo and a price. It takes under a minute.", "/seller/products/new", "Add a product") }}
 {% endif %}
 {% endblock %}

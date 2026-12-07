@@ -1,4 +1,3 @@
-import hashlib
 import json
 from functools import cache
 from pathlib import Path
@@ -9,7 +8,7 @@ from fastapi import Path as PathParam
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from haatly.web.adapters.render import BASE_POLICY, ENV, HERE, security_headers
+from haatly.web.adapters.render import BASE_POLICY, ENV, HERE, asset_version, security_headers
 
 STATIC = HERE / "static"
 TYPES = {
@@ -18,6 +17,7 @@ TYPES = {
     ".png": "image/png",
     ".svg": "image/svg+xml",
     ".webmanifest": "application/manifest+json",
+    ".woff2": "font/woff2",
 }
 LONG_CACHE = "public, max-age=604800"
 
@@ -43,14 +43,6 @@ def static_bytes(relative: str) -> bytes:
     if STATIC.resolve() not in target.parents or not target.is_file():
         raise FileNotFoundError(relative)
     return target.read_bytes()
-
-
-@cache
-def asset_version() -> str:
-    digest = hashlib.sha256()
-    for name in ("app.css", "app.js", "htmx.min.js"):
-        digest.update(static_bytes(name))
-    return digest.hexdigest()[:12]
 
 
 router = APIRouter(include_in_schema=False)
