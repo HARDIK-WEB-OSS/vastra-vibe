@@ -32,7 +32,14 @@ class MembershipRepository(Protocol):
         allowed_from: Sequence[MembershipStatus],
         status: MembershipStatus,
         now: datetime,
+        ends_at: datetime | None = None,
     ) -> Membership | None: ...
+
+    async def set_term(
+        self, membership_id: UUID, ends_at: datetime | None, now: datetime
+    ) -> Membership | None: ...
+
+    async def remove(self, membership_id: UUID) -> bool: ...
 
 
 class InvitationRepository(Protocol):

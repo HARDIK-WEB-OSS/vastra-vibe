@@ -259,7 +259,7 @@ def create_app(
 
     exposes_docs = not resolved.environment.production_like
     app = FastAPI(
-        title="Haatly",
+        title="Vastra Vibe",
         lifespan=lifespan,
         docs_url="/docs" if exposes_docs else None,
         redoc_url=None,

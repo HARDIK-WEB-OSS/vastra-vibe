@@ -42,7 +42,7 @@ class EmailSettings(BaseSettings):
 
     environment: str = "development"
     email_provider: EmailProvider = EmailProvider.FILE
-    email_from: str = "Haatly <no-reply@localhost>"
+    email_from: str = "Vastra Vibe <no-reply@localhost>"
     email_outbox_dir: str = "build/email-outbox"
     postmark_server_token: SecretStr = SecretStr("")
     postmark_base_url: str = "https://api.postmarkapp.com"

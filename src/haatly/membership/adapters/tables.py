@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Table,
     Text,
     UniqueConstraint,
@@ -37,6 +38,7 @@ memberships = Table(
     Column("invited_by_user_id", UUID(as_uuid=True), ForeignKey(users.c.id), nullable=True),
     timestamp("created_at"),
     timestamp("updated_at"),
+    timestamp("ends_at", nullable=True),
     UniqueConstraint("store_id", "user_id"),
     UniqueConstraint("store_id", "id"),
     CheckConstraint("level IN ('connected', 'seller_added')", name="level_known"),
@@ -57,8 +59,12 @@ invitations = Table(
     timestamp("accepted_at", nullable=True),
     timestamp("revoked_at", nullable=True),
     timestamp("created_at"),
+    Column("member_days", Integer, nullable=True),
     UniqueConstraint("store_id", "id"),
     CheckConstraint("accepted_at IS NULL OR revoked_at IS NULL", name="used_or_revoked"),
+    CheckConstraint(
+        "member_days IS NULL OR member_days BETWEEN 1 AND 3650", name="member_days_range"
+    ),
     CheckConstraint(
         "(accepted_at IS NULL) = (accepted_by_user_id IS NULL)", name="acceptance_complete"
     ),

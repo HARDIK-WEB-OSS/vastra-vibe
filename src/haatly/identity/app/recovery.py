@@ -166,27 +166,27 @@ class Recovery:
 
 def verification(email: str, origin: str, token: str) -> EmailMessage:
     body = (
-        "Welcome to Haatly.\n\n"
+        "Welcome to Vastra Vibe.\n\n"
         f"Confirm your email address: {origin}/account/verify?token={token}\n\n"
         "The link works once and expires in 24 hours. If you did not sign up, ignore this email."
     )
-    return EmailMessage(email, "Confirm your email for Haatly", body, "verify")
+    return EmailMessage(email, "Confirm your email for Vastra Vibe", body, "verify")
 
 
 def already_registered(email: str, origin: str) -> EmailMessage:
     body = (
-        "Someone tried to create a Haatly account with this email address, "
+        "Someone tried to create a Vastra Vibe account with this email address, "
         "but you already have one.\n\n"
         f"If you forgot your password, reset it here: {origin}/account/reset\n\n"
         "If it was not you, no action is needed."
     )
-    return EmailMessage(email, "You already have a Haatly account", body, "already_registered")
+    return EmailMessage(email, "You already have a Vastra Vibe account", body, "already_registered")
 
 
 def reset_message(email: str, origin: str, token: str) -> EmailMessage:
     body = (
-        f"Reset your Haatly password: {origin}/account/reset?token={token}\n\n"
+        f"Reset your Vastra Vibe password: {origin}/account/reset?token={token}\n\n"
         "The link works once and expires in 30 minutes. Resetting signs you out everywhere.\n"
         "If you did not ask for this, ignore this email."
     )
-    return EmailMessage(email, "Reset your Haatly password", body, "reset")
+    return EmailMessage(email, "Reset your Vastra Vibe password", body, "reset")

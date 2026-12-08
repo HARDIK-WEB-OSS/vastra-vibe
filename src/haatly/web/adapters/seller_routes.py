@@ -506,14 +506,34 @@ async def members(request: Request, visit: VisitDep) -> Response:
     return await members_view(request, visit, "")
 
 
+MAX_MEMBER_DAYS = 3650
+
+
+def member_days(form: Form) -> int | None:
+    days = form.number("member_days", 0)
+    return min(days, MAX_MEMBER_DAYS) if days > 0 else None
+
+
 @router.post("/seller/members/{membership_id}/{action}")
-async def member_action(membership_id: UUID, action: str, visit: VisitDep) -> Response:
+async def member_action(
+    request: Request, membership_id: UUID, action: str, visit: VisitDep
+) -> Response:
     visit.require()
-    if action in {"approve", "block"}:
-        try:
-            await visit.api.write("POST", f"/seller/members/{membership_id}/{action}")
-        except ApiFailure:
-            return redirect("/seller/members")
+    form = await form_of(request)
+    path = f"/seller/members/{membership_id}"
+    calls = {
+        "approve": ("POST", f"{path}/approve", {"member_days": member_days(form)}),
+        "block": ("POST", f"{path}/block", None),
+        "term": ("PUT", f"{path}/term", {"member_days": member_days(form)}),
+        "remove": ("DELETE", path, None),
+    }
+    if action not in calls:
+        return redirect("/seller/members")
+    method, target, body = calls[action]
+    try:
+        await visit.api.write(method, target, body)
+    except ApiFailure:
+        return redirect("/seller/members")
     return redirect("/seller/members", flash="done")
 
 
@@ -524,6 +544,7 @@ async def invite(request: Request, visit: VisitDep) -> Response:
     body = {
         "label": form.get("label") or "Invitation",
         "expires_in_days": max(1, min(30, form.number("days", 7))),
+        "member_days": member_days(form),
     }
     issued = await visit.api.write("POST", "/seller/invitations", body)
     await my_store(visit)

@@ -20,7 +20,7 @@ pytestmark = pytest.mark.anyio
 PLACEHOLDER = re.compile(r"\{[^}]+\}")
 COMMERCE_MARKERS = (
     "/v1/webhooks/razorpay",
-    "/bag",
+    "/checkout",
     "/pay",
     "/seller/orders/{order_id}",
     "/v1/admin/stores/{store_id}/platform-fee",
@@ -119,7 +119,7 @@ def test_production_starts_without_any_razorpay_setting(monkeypatch: pytest.Monk
         "HAATLY_SMTP_HOST": "smtp.haatly.example",
         "HAATLY_SMTP_USERNAME": "no-reply@haatly.example",
         "HAATLY_SMTP_PASSWORD": "p" * 24,
-        "HAATLY_EMAIL_FROM": "Haatly <no-reply@haatly.example>",
+        "HAATLY_EMAIL_FROM": "Vastra Vibe <no-reply@haatly.example>",
     }.items():
         monkeypatch.setenv(name, value)
     app = create_app(Settings(_env_file=None))

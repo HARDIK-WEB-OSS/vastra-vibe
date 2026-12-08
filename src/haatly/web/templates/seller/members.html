@@ -1,46 +1,91 @@
 {% extends "seller/layout.html" %}
 {% import "ui.html" as ui %}
 {% block title %}Members{% endblock %}
+{% macro days_field(id, value="") %}
+<div>
+  <label class="label" for="{{ id }}">Member for <span class="font-normal text-gray-600">(days, optional)</span></label>
+  <input id="{{ id }}" name="member_days" type="number" inputmode="numeric" min="1" max="3650" value="{{ value }}" placeholder="No end" class="field ledger w-32 py-2" aria-describedby="days-help">
+</div>
+{% endmacro %}
 {% block panel %}
-{{ ui.section_title("Members", "Members see your members-only products and prices.") }}
+{{ ui.section_title("Members", "Members see your members-only products and prices. Remove someone to end their membership; they can ask again later.", "Your regulars") }}
+<p id="days-help" class="sr-only">Leave empty for a membership with no end date. The membership ends by itself after this many days.</p>
 {% if link %}
-<div class="mb-6 rounded-md bg-green-50 p-4 text-sm text-green-900">
-  <p class="font-semibold">Invitation created. Send this link to the buyer; it is shown only once.</p>
-  <label for="invite-link" class="sr-only">Invitation link</label>
-  <input id="invite-link" readonly value="{{ link }}" class="field mt-2 font-mono text-xs" data-select-on-focus>
+<div class="parchi-wrap mb-8">
+  <div class="parchi">
+    <div class="parchi-stamp"><span class="stamp stamp-leaf">Ready</span></div>
+    <p class="eyebrow pr-24">Invitation link</p>
+    <p class="mt-1 text-sm text-gray-800">Send this link to the buyer. It is shown only once.</p>
+    <label for="invite-link" class="sr-only">Invitation link</label>
+    <input id="invite-link" readonly value="{{ link }}" class="field ledger mt-2 text-xs" data-select-on-focus>
+  </div>
 </div>
 {% endif %}
-<div class="grid gap-6 xl:grid-cols-2">
+<div class="grid gap-10 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
   <section aria-labelledby="m-title">
-    <h2 id="m-title" class="mb-2 text-sm font-bold uppercase tracking-wide">People</h2>
+    <div class="double-rule mb-2 pb-2"><h2 id="m-title" class="display text-3xl">People</h2></div>
     {% if members %}
-    <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200">
+    <ul class="divide-y divide-rule">
       {% for member in members %}
-      <li class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-        <span>{{ member.email }} {{ ui.status_badge(member.status) }}</span>
-        <span class="flex gap-2">
-          {% if member.status == "pending" %}{{ ui.post_button("/seller/members/" ~ member.id ~ "/approve", "Approve", form_key, "btn-primary min-h-9") }}{% endif %}
-          {% if member.status != "blocked" %}{{ ui.post_button("/seller/members/" ~ member.id ~ "/block", "Block", form_key, "btn-ghost min-h-9", "Block this person?") }}{% endif %}
-        </span>
+      <li class="py-4" data-member="{{ member.status }}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="min-w-0 text-sm">
+            <span class="block truncate font-medium text-ink">{{ member.email }}</span>
+            <span class="ledger text-xs text-gray-600">
+              {% if member.status == "expired" %}Membership ended {{ member.ends_at | day }}
+              {% elif member.status == "active" and member.ends_at %}Member until {{ member.ends_at | day }}
+              {% elif member.status == "active" %}Member, no end date
+              {% elif member.status == "pending" %}Asked to join
+              {% else %}Blocked{% endif %}
+            </span>
+          </p>
+          {{ ui.status_badge(member.status) }}
+        </div>
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+          {% if member.status == "pending" %}
+          <form method="post" action="/seller/members/{{ member.id }}/approve" class="flex flex-wrap items-end gap-2">
+            {{ ui.hidden_key(form_key) }}
+            {{ days_field("days-" ~ member.id) }}
+            <button class="btn-primary min-h-10">Approve</button>
+          </form>
+          {{ ui.post_button("/seller/members/" ~ member.id ~ "/block", "Block", form_key, "btn-ghost min-h-10", "Block this person? They cannot ask to join again.") }}
+          {% elif member.status in ("active", "expired") %}
+          <form method="post" action="/seller/members/{{ member.id }}/term" class="flex flex-wrap items-end gap-2">
+            {{ ui.hidden_key(form_key) }}
+            {{ days_field("days-" ~ member.id) }}
+            <button class="btn-outline min-h-10">{{ "Renew" if member.status == "expired" else "Set length" }}</button>
+          </form>
+          {{ ui.post_button("/seller/members/" ~ member.id ~ "/remove", "Remove", form_key, "btn-ghost min-h-10 text-brand-700", "Remove this member? They lose members-only products and prices at once, and can ask to join again.") }}
+          {{ ui.post_button("/seller/members/" ~ member.id ~ "/block", "Block", form_key, "btn-ghost min-h-10", "Block this person? They cannot ask to join again.") }}
+          {% else %}
+          {{ ui.post_button("/seller/members/" ~ member.id ~ "/remove", "Unblock", form_key, "btn-outline min-h-10", "Unblock this person? They can ask to join again; they are not a member until you approve them.") }}
+          {% endif %}
+        </div>
       </li>
       {% endfor %}
     </ul>
-    {% else %}<p class="text-sm text-gray-700">No members yet.</p>{% endif %}
+    {% else %}
+    {{ ui.empty("No members yet", "Create an invitation link, or wait for buyers to ask to join from your store page.") }}
+    {% endif %}
   </section>
   <section aria-labelledby="i-title">
-    <h2 id="i-title" class="mb-2 text-sm font-bold uppercase tracking-wide">Invitations</h2>
-    <form method="post" action="/seller/invitations" class="card mb-3 grid gap-3 p-3 sm:grid-cols-[1fr_100px_auto]">
+    <div class="double-rule mb-4 pb-2"><h2 id="i-title" class="display text-3xl">Invitations</h2></div>
+    <form method="post" action="/seller/invitations" class="card mb-4 grid gap-3 p-4">
+      {{ ui.hidden_key(form_key) }}
       <div><label class="label" for="inv-label">Who is it for</label><input id="inv-label" name="label" class="field py-2" maxlength="80" placeholder="Asha from Jayanagar" required></div>
-      <div><label class="label" for="inv-days">Days</label><input id="inv-days" name="days" type="number" min="1" max="30" value="7" class="field py-2"></div>
-      <div class="flex items-end"><button class="btn-primary w-full">Create link</button></div>
+      <div class="flex flex-wrap items-end gap-3">
+        <div><label class="label" for="inv-days">Link works for (days)</label><input id="inv-days" name="days" type="number" inputmode="numeric" min="1" max="30" value="7" class="field ledger w-24 py-2"></div>
+        {{ days_field("inv-member-days") }}
+      </div>
+      <button class="btn-accent">Create link</button>
     </form>
-    <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200">
+    <ul class="divide-y divide-rule">
       {% for invitation in invitations %}
-      <li class="flex items-center justify-between gap-2 p-3 text-sm">
-        <span>{{ invitation.label }}<br><span class="text-xs text-gray-700">{% if invitation.accepted %}Accepted{% elif invitation.revoked %}Revoked{% else %}Expires {{ invitation.expires_at | day }}{% endif %}</span></span>
+      <li class="flex items-center justify-between gap-2 py-3 text-sm">
+        <span>{{ invitation.label }}<br><span class="ledger text-xs text-gray-600">{% if invitation.accepted %}Accepted{% elif invitation.revoked %}Revoked{% else %}Link expires {{ invitation.expires_at | day }}{% endif %} · {% if invitation.member_days %}member for {{ invitation.member_days }} days{% else %}no end date{% endif %}</span></span>
         {% if not invitation.accepted and not invitation.revoked %}{{ ui.post_button("/seller/invitations/" ~ invitation.id ~ "/revoke", "Revoke", form_key, "btn-ghost min-h-9") }}{% endif %}
       </li>
-      {% else %}<li class="p-3 text-sm text-gray-700">No invitations yet.</li>{% endfor %}
+      {% else %}<li class="py-3 text-sm text-gray-700">No invitations yet.</li>{% endfor %}
     </ul>
   </section>
 </div>

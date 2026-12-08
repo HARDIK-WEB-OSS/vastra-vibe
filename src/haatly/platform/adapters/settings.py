@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     feature_checkout: bool = False
     store_approval: StoreApproval = StoreApproval.AUTO
     support_email: str = "support@localhost"
-    operator_name: str = "the Haatly team"
+    operator_name: str = "the Vastra Vibe team"
 
     @property
     def trusted_proxy_list(self) -> list[str]:

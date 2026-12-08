@@ -75,8 +75,8 @@ async def service_worker() -> Response:
 @router.get("/manifest.webmanifest")
 async def manifest() -> Response:
     body = {
-        "name": "Haatly",
-        "short_name": "Haatly",
+        "name": "Vastra Vibe",
+        "short_name": "Vastra Vibe",
         "description": "Shop from local sellers you trust.",
         "id": "/",
         "start_url": "/?source=pwa",

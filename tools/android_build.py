@@ -150,7 +150,7 @@ def dev_keystore(jdk: Path) -> dict[str, str]:
                 "-keypass",
                 password,
                 "-dname",
-                "CN=Haatly Development, O=Haatly, C=IN",
+                "CN=Vastra Vibe Development, O=Vastra Vibe, C=IN",
             ],
             check=True,
             encoding="utf-8",

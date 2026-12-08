@@ -1,8 +1,8 @@
 {
   "packageId": "in.haatly.app",
   "host": "localhost",
-  "name": "Haatly",
-  "launcherName": "Haatly",
+  "name": "Vastra Vibe",
+  "launcherName": "Vastra Vibe",
   "display": "standalone",
   "orientation": "portrait",
   "themeColor": "#A3155A",

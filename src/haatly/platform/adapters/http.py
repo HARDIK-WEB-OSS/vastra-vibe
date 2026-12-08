@@ -192,11 +192,11 @@ def wrong_address_page(origin: str) -> str:
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>Open Haatly at its own address</title></head>"
+        "<title>Open Vastra Vibe at its own address</title></head>"
         '<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:3rem auto;'
         'padding:0 1rem;line-height:1.5">'
-        "<h1>Open Haatly at its own address</h1>"
-        "<p>This form was sent from a different address than Haatly's, so it was refused "
+        "<h1>Open Vastra Vibe at its own address</h1>"
+        "<p>This form was sent from a different address than Vastra Vibe's, so it was refused "
         "to keep your account safe. Nothing was changed.</p>"
         f'<p><a href="{link}">Go to {html_escape(origin)}</a> and try again.</p>'
         "</body></html>"

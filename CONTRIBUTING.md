@@ -1,4 +1,4 @@
-# Contributing to Haatly
+# Contributing to Vastra Vibe
 
 Read this file before changing anything. It is the complete set of working rules. The reasons
 behind them, and every design decision, live in [`docs/adr/`](docs/adr).

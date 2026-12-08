@@ -78,7 +78,7 @@ systemctl enable --now unattended-upgrades
 
 cat > /etc/systemd/system/haatly-backup.service <<UNIT
 [Unit]
-Description=Haatly nightly backup
+Description=Vastra Vibe nightly backup
 After=docker.service
 
 [Service]
@@ -89,7 +89,7 @@ ExecStart=/bin/sh $APP_DIR/deploy/backup.sh
 UNIT
 cat > /etc/systemd/system/haatly-backup.timer <<'UNIT'
 [Unit]
-Description=Run the Haatly backup every night
+Description=Run the Vastra Vibe backup every night
 
 [Timer]
 OnCalendar=*-*-* 02:30:00 Asia/Kolkata

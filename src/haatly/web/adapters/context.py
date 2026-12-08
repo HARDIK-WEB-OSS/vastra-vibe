@@ -54,7 +54,7 @@ class Visit:
     def report_link(self) -> str:
         request_id = getattr(self.request.state, "request_id", "")
         body = f"Page: {self.request.url.path}\nRequest: {request_id}\n\nWhat went wrong:\n"
-        subject = quote("Problem on Haatly")
+        subject = quote("Problem on Vastra Vibe")
         return f"mailto:{self.settings.support_email}?subject={subject}&body={quote(body)}"
 
     def page(self, **values: Any) -> dict[str, Any]:

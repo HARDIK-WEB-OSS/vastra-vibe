@@ -1,4 +1,4 @@
-# Haatly
+# Vastra Vibe
 
 Private seller-led commerce for local sellers, textile first.
 

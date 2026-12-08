@@ -3,7 +3,7 @@
 {% block title %}Find stores{% endblock %}
 {% block main %}
 {% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
-{{ ui.section_title("Find stores", "Retailers, wholesalers and manufacturers on Haatly. Join a store to see its members-only products and prices.", "Every store keeps its own khata") }}
+{{ ui.section_title("Find stores", "Retailers, wholesalers and manufacturers on Vastra Vibe. Join a store to see its members-only products and prices.", "Every store keeps its own khata") }}
 <form method="get" action="/stores" class="card mb-6 grid gap-4 p-4 sm:grid-cols-4 sm:items-end">
   {{ ui.select("kind", "Type of store", kinds, kind) }}
   {% if visit.pin %}

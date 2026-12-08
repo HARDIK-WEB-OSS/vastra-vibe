@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import Annotated, Any
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
@@ -16,6 +16,7 @@ from haatly.membership.app.memberships import (
 )
 from haatly.membership.domain.model import (
     MAX_INVITATION_DAYS,
+    MAX_MEMBER_DAYS,
     Invitation,
     Membership,
     MembershipLevel,
@@ -37,10 +38,19 @@ LabelText = Annotated[str, NulStripped, bounded(100), NonBlank]
 TokenText = Annotated[str, NulStripped, bounded(100), NonBlank]
 
 
+MemberDays = Annotated[int | None, Field(default=None, ge=1, le=MAX_MEMBER_DAYS)]
+
+
 class NewInvitation(BaseModel):
-    model_config = examples({"label": "{new_name}", "expires_in_days": 7})
+    model_config = examples({"label": "{new_name}", "expires_in_days": 7, "member_days": 90})
     label: LabelText
     expires_in_days: int = Field(default=7, ge=1, le=MAX_INVITATION_DAYS)
+    member_days: MemberDays = None
+
+
+class MemberTerm(BaseModel):
+    model_config = examples({"member_days": 90})
+    member_days: MemberDays = None
 
 
 class InvitationAcceptance(BaseModel):
@@ -48,11 +58,21 @@ class InvitationAcceptance(BaseModel):
     token: TokenText
 
 
+MembershipState = Literal["pending", "active", "blocked", "expired"]
+
+
+def state_of(membership: Membership) -> MembershipState:
+    if membership.status is MembershipStatus.ACTIVE and membership.has_ended(datetime.now(UTC)):
+        return "expired"
+    return membership.status.value
+
+
 class MembershipOut(BaseModel):
     id: UUID
     store_id: UUID
     level: MembershipLevel
-    status: MembershipStatus
+    status: MembershipState
+    ends_at: datetime | None
 
     @classmethod
     def of(cls, membership: Membership) -> "MembershipOut":
@@ -60,7 +80,8 @@ class MembershipOut(BaseModel):
             id=membership.id,
             store_id=membership.store_id,
             level=membership.level,
-            status=membership.status,
+            status=state_of(membership),
+            ends_at=membership.ends_at,
         )
 
 
@@ -73,6 +94,7 @@ class InvitationOut(BaseModel):
     id: UUID
     label: str
     expires_at: datetime
+    member_days: int | None
     accepted: bool
     revoked: bool
 
@@ -82,6 +104,7 @@ class InvitationOut(BaseModel):
             id=invitation.id,
             label=invitation.label,
             expires_at=invitation.expires_at,
+            member_days=invitation.member_days,
             accepted=invitation.accepted_at is not None,
             revoked=invitation.revoked_at is not None,
         )
@@ -137,7 +160,8 @@ async def store_members(
             id=member.id,
             store_id=member.store_id,
             level=member.level,
-            status=member.status,
+            status=state_of(member),
+            ends_at=member.ends_at,
             user_id=member.user_id,
             email=emails.get(member.user_id, ""),
         )
@@ -146,10 +170,16 @@ async def store_members(
 
 
 async def decide(
-    context: Any, memberships: Memberships, membership_id: UUID, *, approve: bool
+    context: Any,
+    memberships: Memberships,
+    membership_id: UUID,
+    *,
+    approve: bool,
+    member_days: int | None = None,
 ) -> MembershipOut:
     try:
-        return MembershipOut.of(await memberships.decide(context, membership_id, approve))
+        decided = await memberships.decide(context, membership_id, approve, member_days)
+        return MembershipOut.of(decided)
     except MembershipNotFoundError as error:
         raise NOT_FOUND from error
     except AlreadyDecidedError as error:
@@ -158,9 +188,35 @@ async def decide(
 
 @router.post("/seller/members/{membership_id}/approve")
 async def approve_member(
-    membership_id: UUID, context: SellerContextDep, memberships: MembershipsDep
+    membership_id: UUID,
+    context: SellerContextDep,
+    memberships: MembershipsDep,
+    body: MemberTerm | None = None,
 ) -> MembershipOut:
-    return await decide(context, memberships, membership_id, approve=True)
+    days = body.member_days if body is not None else None
+    return await decide(context, memberships, membership_id, approve=True, member_days=days)
+
+
+@router.put("/seller/members/{membership_id}/term")
+async def set_member_term(
+    membership_id: UUID, body: MemberTerm, context: SellerContextDep, memberships: MembershipsDep
+) -> MembershipOut:
+    try:
+        return MembershipOut.of(
+            await memberships.set_term(context, membership_id, body.member_days)
+        )
+    except MembershipNotFoundError as error:
+        raise NOT_FOUND from error
+
+
+@router.delete("/seller/members/{membership_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member(
+    membership_id: UUID, context: SellerContextDep, memberships: MembershipsDep
+) -> None:
+    try:
+        await memberships.remove(context, membership_id)
+    except MembershipNotFoundError as error:
+        raise NOT_FOUND from error
 
 
 @router.post("/seller/members/{membership_id}/block")
@@ -174,7 +230,7 @@ async def block_member(
 async def create_invitation(
     body: NewInvitation, context: SellerContextDep, memberships: MembershipsDep
 ) -> IssuedInvitationOut:
-    issued = await memberships.invite(context, body.label, body.expires_in_days)
+    issued = await memberships.invite(context, body.label, body.expires_in_days, body.member_days)
     summary = InvitationOut.of(issued.invitation)
     return IssuedInvitationOut(**summary.model_dump(), token=issued.token)
 

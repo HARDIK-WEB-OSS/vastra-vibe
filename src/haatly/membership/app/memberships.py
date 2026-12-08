@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from uuid import UUID
 
@@ -13,6 +13,7 @@ from haatly.membership.domain.model import (
     MembershipLevel,
     MembershipStatus,
     invitation_lifetime,
+    member_term,
 )
 from haatly.platform.kernel import (
     ActorRole,
@@ -95,6 +96,9 @@ class Memberships:
             if await uow.store_gate.owner_of(store_id) == user_id:
                 raise JoinRefusedError
             existing = await uow.memberships.of_user(store_id, user_id)
+            if existing is not None and existing.has_ended(self.clock.now()):
+                await uow.memberships.remove(existing.id)
+                existing = None
             if existing is not None:
                 return self.refuse_if_blocked(existing)
             pending = self.new_membership(
@@ -135,26 +139,53 @@ class Memberships:
         return page_of(rows, limit, created_key)
 
     async def decide(
-        self, context: TenantContext, membership_id: UUID, approve: bool
+        self,
+        context: TenantContext,
+        membership_id: UUID,
+        approve: bool,
+        member_days: int | None = None,
     ) -> Membership:
         require_store(context)
+        now = self.clock.now()
         allowed = (MembershipStatus.PENDING,) if approve else tuple(MembershipStatus)
         status = MembershipStatus.ACTIVE if approve else MembershipStatus.BLOCKED
+        ends_at = member_term(member_days, now) if approve else None
         async with self.uow_factory(context) as uow:
-            changed = await uow.memberships.set_status(
-                membership_id, allowed, status, self.clock.now()
-            )
+            changed = await uow.memberships.set_status(membership_id, allowed, status, now, ends_at)
             if changed is None and await uow.memberships.get(membership_id) is not None:
                 raise AlreadyDecidedError
         if changed is None:
             raise MembershipNotFoundError
         return changed
 
-    async def invite(self, context: TenantContext, label: str, days: int) -> IssuedInvitation:
+    async def set_term(
+        self, context: TenantContext, membership_id: UUID, member_days: int | None
+    ) -> Membership:
+        require_store(context)
+        now = self.clock.now()
+        async with self.uow_factory(context) as uow:
+            changed = await uow.memberships.set_term(
+                membership_id, member_term(member_days, now), now
+            )
+        if changed is None:
+            raise MembershipNotFoundError
+        return changed
+
+    async def remove(self, context: TenantContext, membership_id: UUID) -> None:
+        require_store(context)
+        async with self.uow_factory(context) as uow:
+            removed = await uow.memberships.remove(membership_id)
+        if not removed:
+            raise MembershipNotFoundError
+
+    async def invite(
+        self, context: TenantContext, label: str, days: int, member_days: int | None = None
+    ) -> IssuedInvitation:
         store_id = require_store(context)
         user_id = require_user(context)
         await self.limiter.enforce(INVITE_PER_STORE, str(store_id))
         now = self.clock.now()
+        member_term(member_days, now)
         token = self.tokens.new_token()
         invitation = Invitation(
             self.ids.new_id(),
@@ -166,6 +197,7 @@ class Memberships:
             None,
             None,
             now,
+            member_days,
         )
         async with self.uow_factory(context) as uow:
             await uow.invitations.add(invitation, hash_token(token))
@@ -204,8 +236,14 @@ class Memberships:
             await self.check_acceptable(uow, invitation.store_id, user_id)
             if not await uow.invitations.claim(invitation.id, user_id, now):
                 raise InvalidInvitationError
-            member = self.new_membership(
-                invitation.store_id, user_id, MembershipLevel.SELLER_ADDED, MembershipStatus.ACTIVE
+            member = replace(
+                self.new_membership(
+                    invitation.store_id,
+                    user_id,
+                    MembershipLevel.SELLER_ADDED,
+                    MembershipStatus.ACTIVE,
+                ),
+                ends_at=member_term(invitation.member_days, now),
             )
             joined = await uow.memberships.join_by_invitation(
                 member, invitation.created_by_user_id, now
@@ -224,5 +262,5 @@ class Memberships:
         existing = await uow.memberships.of_user(store_id, user_id)
         if existing is not None and existing.status is MembershipStatus.BLOCKED:
             raise JoinRefusedError
-        if existing is not None and existing.is_full_member:
+        if existing is not None and existing.is_full_member(self.clock.now()):
             raise AlreadyMemberError

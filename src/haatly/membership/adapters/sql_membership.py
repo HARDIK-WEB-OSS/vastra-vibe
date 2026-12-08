@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Row, func, literal, select, tuple_, update
+from sqlalchemy import ColumnElement, Row, delete, func, literal, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -24,6 +24,7 @@ MEMBERSHIP_COLUMNS = (
     memberships.c.level,
     memberships.c.status,
     memberships.c.created_at,
+    memberships.c.ends_at,
 )
 INVITATION_COLUMNS = (
     invitations.c.id,
@@ -35,6 +36,7 @@ INVITATION_COLUMNS = (
     invitations.c.accepted_at,
     invitations.c.revoked_at,
     invitations.c.created_at,
+    invitations.c.member_days,
 )
 
 type AnyRow = Row[tuple[Any, ...]]
@@ -55,6 +57,7 @@ def membership_from_row(row: AnyRow) -> Membership:
         MembershipLevel(row.level),
         MembershipStatus(row.status),
         row.created_at,
+        row.ends_at,
     )
 
 
@@ -67,6 +70,7 @@ def membership_values(membership: Membership, now: datetime) -> dict[str, object
         "status": membership.status.value,
         "created_at": membership.created_at,
         "updated_at": now,
+        "ends_at": membership.ends_at,
     }
 
 
@@ -115,8 +119,11 @@ class SqlMembershipRepository:
         statement = insert(memberships).values(
             invited_by_user_id=invited_by, **membership_values(membership, now)
         )
-        already_full = (memberships.c.level == MembershipLevel.SELLER_ADDED.value) & (
-            memberships.c.status == MembershipStatus.ACTIVE.value
+        current = memberships.c.ends_at.is_(None) | (memberships.c.ends_at > now)
+        already_full = (
+            (memberships.c.level == MembershipLevel.SELLER_ADDED.value)
+            & (memberships.c.status == MembershipStatus.ACTIVE.value)
+            & current
         )
         upgrade = statement.on_conflict_do_update(
             index_elements=[memberships.c.store_id, memberships.c.user_id],
@@ -125,6 +132,7 @@ class SqlMembershipRepository:
                 "status": statement.excluded.status,
                 "invited_by_user_id": statement.excluded.invited_by_user_id,
                 "updated_at": statement.excluded.updated_at,
+                "ends_at": statement.excluded.ends_at,
             },
             where=(memberships.c.status != MembershipStatus.BLOCKED.value) & ~already_full,
         )
@@ -151,6 +159,7 @@ class SqlMembershipRepository:
         allowed_from: Sequence[MembershipStatus],
         status: MembershipStatus,
         now: datetime,
+        ends_at: datetime | None = None,
     ) -> Membership | None:
         statement = (
             update(memberships)
@@ -158,10 +167,30 @@ class SqlMembershipRepository:
                 memberships.c.id == membership_id,
                 memberships.c.status.in_([value.value for value in allowed_from]),
             )
-            .values(status=status.value, updated_at=now)
+            .values(status=status.value, updated_at=now, ends_at=ends_at)
             .returning(*MEMBERSHIP_COLUMNS)
         )
         return await self.first(statement)
+
+    async def set_term(
+        self, membership_id: UUID, ends_at: datetime | None, now: datetime
+    ) -> Membership | None:
+        statement = (
+            update(memberships)
+            .where(
+                memberships.c.id == membership_id,
+                memberships.c.status == MembershipStatus.ACTIVE.value,
+            )
+            .values(ends_at=ends_at, updated_at=now)
+            .returning(*MEMBERSHIP_COLUMNS)
+        )
+        return await self.first(statement)
+
+    async def remove(self, membership_id: UUID) -> bool:
+        statement = (
+            delete(memberships).where(memberships.c.id == membership_id).returning(memberships.c.id)
+        )
+        return (await self.connection.execute(statement)).first() is not None
 
 
 class SqlInvitationRepository:
@@ -178,6 +207,7 @@ class SqlInvitationRepository:
                 label=invitation.label,
                 expires_at=invitation.expires_at,
                 created_at=invitation.created_at,
+                member_days=invitation.member_days,
             )
         )
 

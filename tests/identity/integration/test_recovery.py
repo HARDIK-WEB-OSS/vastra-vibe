@@ -239,7 +239,7 @@ SMTP_SETTINGS: dict[str, object] = {
     "smtp_host": "smtp.example.test",
     "smtp_username": "no-reply@example.test",
     "smtp_password": SecretStr("secret-pass"),
-    "email_from": "Haatly <no-reply@example.test>",
+    "email_from": "Vastra Vibe <no-reply@example.test>",
 }
 
 
@@ -261,7 +261,7 @@ async def test_smtp_sends_over_starttls_and_always_quits() -> None:
     assert opened == [("smtp.example.test", 587)]
     assert server.calls == ["starttls", "login no-reply@example.test 11", "quit"]
     assert server.sent[0]["To"] == "a@example.test"
-    assert server.sent[0]["From"] == "Haatly <no-reply@example.test>"
+    assert server.sent[0]["From"] == "Vastra Vibe <no-reply@example.test>"
     assert server.sent[0].get_content().strip() == "Body"
     refusing = FakeSmtp(fail_login=True)
     with pytest.raises(EmailNotSentError):
@@ -318,7 +318,7 @@ async def test_the_privacy_and_account_pages(api: Api) -> None:
     assert terms.status_code == 200
     for page in (privacy, terms):
         assert 'href="mailto:support@localhost"' in page.text
-        assert "the Haatly team" in page.text
+        assert "the Vastra Vibe team" in page.text
     for action in ("verify", "reset"):
         page = await api.call("GET", f"/account/{action}?token=abc")
         assert page.status_code == 200

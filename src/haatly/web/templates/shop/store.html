@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "ui.html" as ui %}
 {% block title %}{{ store.name }}{% endblock %}
-{% block description %}{{ store.name }}{% if store.city %} in {{ store.city }}{% endif %} on Haatly.{% endblock %}
+{% block description %}{{ store.name }}{% if store.city %} in {{ store.city }}{% endif %} on Vastra Vibe.{% endblock %}
 {% block main %}
 {% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
 {% set place = [store.address_line, store.city] | select | join(", ") %}
@@ -31,9 +31,10 @@
         {% elif membership and membership.status == "pending" %}
         <span class="stamp text-gold-300">Requested</span>
         <p class="text-sm text-gold-100/90">Request sent. The store will approve it.</p>
-        {% elif membership %}
+        {% elif membership and membership.status != "expired" %}
         <span class="stamp text-gold-300">{{ membership.status | status }}</span>
         {% else %}
+        {% if membership %}<span class="stamp text-gold-300">Ended</span><span class="sr-only">Your membership has ended.</span>{% endif %}
         <form method="post" action="/s/{{ store.slug }}/join">{{ ui.hidden_key(form_key) }}<button class="btn-accent px-6">Ask to join</button></form>
         <p class="max-w-xs text-xs text-gold-100/80">The store approves each member. Have an invitation link? Open it to join at once.</p>
         {% endif %}

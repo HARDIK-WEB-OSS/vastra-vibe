@@ -22,10 +22,10 @@ def icon(size: int, safe_zone: float) -> Image.Image:
     image = Image.new("RGB", (size, size), BRAND)
     draw = ImageDraw.Draw(image)
     letter = font(int(size * safe_zone))
-    box = draw.textbbox((0, 0), "h", font=letter)
+    box = draw.textbbox((0, 0), "v", font=letter)
     width, height = box[2] - box[0], box[3] - box[1]
     position = ((size - width) / 2 - box[0], (size - height) / 2 - box[1])
-    draw.text(position, "h", font=letter, fill=WHITE)
+    draw.text(position, "v", font=letter, fill=WHITE)
     return image
 
 
