@@ -11,6 +11,8 @@ from sqlalchemy import (
     SmallInteger,
     Table,
     Text,
+    func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -43,6 +45,12 @@ connections = Table(
     moment("created_at"),
     moment("updated_at"),
     Index("ix_connections_to_store", "to_store_id"),
+    Index(
+        "uq_connections_pair",
+        func.least(text("from_store_id"), text("to_store_id")),
+        func.greatest(text("from_store_id"), text("to_store_id")),
+        unique=True,
+    ),
 )
 
 enquiries = Table(

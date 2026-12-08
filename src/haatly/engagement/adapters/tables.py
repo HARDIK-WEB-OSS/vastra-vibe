@@ -93,7 +93,7 @@ pickup_orders = Table(
     Column("cancelled_by", Text, nullable=True),
     moment("created_at"),
     moment("updated_at"),
-    UniqueConstraint("store_id", "id"),
+    UniqueConstraint("store_id", "id", name="uq_pickup_orders_store_id"),
     *indexes("pickup_orders"),
 )
 
