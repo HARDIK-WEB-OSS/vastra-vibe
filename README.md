@@ -1,35 +1,30 @@
 # Vastra Vibe
 
-Private seller-led commerce for local sellers, textile first.
+**Your neighbourhood cloth market, kept like a shopkeeper's khata.**
 
-Each seller runs one store, approved by an admin before it can publish. Buyers find stores by PIN
-code or distance. Stores have members, products can be members-only, and a store can hide its
-prices from non-members end to end.
+Find the stores around you, join the ones you trust, fill your bag and pick it up at the
+counter. Every store keeps its own regulars, its own prices and its own parchis. No online
+payment: you pay at the store.
 
-## Stack
+- **Buyers** browse nearby stores by PIN code, become members, and order to pick up.
+- **Sellers** run their shop, their products and their members in one place.
+- **Stores** trade goods with each other using a maal parchi.
 
-Python 3.12 · FastAPI · SQLAlchemy 2.0 async + asyncpg · PostgreSQL 16 (PostGIS, pg_trgm) ·
-TigerBeetle · Jinja + HTMX · Caddy · Docker Compose.
+## Run it locally
 
-## Development (Windows + PowerShell)
-
-Prerequisites: Docker Desktop, and uv (`winget install --id astral-sh.uv -e`).
+You need Docker Desktop and [uv](https://docs.astral.sh/uv/) on Windows with PowerShell.
 
 ```powershell
-./tasks.ps1 setup      # Python 3.12, dependencies, .env, git hooks
-./tasks.ps1 up         # Postgres, TigerBeetle and Caddy in Docker
-./tasks.ps1 migrate    # apply migrations as the owner role
-./tasks.ps1 run-api    # API on http://127.0.0.1:8000, behind Caddy on https://localhost:8443
-./tasks.ps1 run-worker # outbox relay, jobs and scheduler
-./tasks.ps1 check      # every gate CI runs, except the Docker smoke boot
-./tasks.ps1 down
+./tasks.ps1 setup      # first time only
+./tasks.ps1 up
+./tasks.ps1 migrate
+./tasks.ps1 run-api    # open https://localhost:8443
 ```
 
-Other tasks: `test`, `lint`, `typecheck`, `migrate-roundtrip`, `smoke`, `hooks`, `make-admin`, `import-pins`.
+Sign up on the site, then run `./tasks.ps1 make-admin you@example.com` so you can approve
+your first store.
 
-Working rules are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Want to help? Read [Contributing](CONTRIBUTING.md).
 
-## Data attribution
-
-PIN code locations come from the India Post pincode directory published on
-[data.gov.in](https://data.gov.in) under the Government Open Data License – India.
+PIN code data: India Post via [data.gov.in](https://data.gov.in), Government Open Data
+License – India.
