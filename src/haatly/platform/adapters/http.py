@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from haatly.platform.adapters.logs import request_id_var
+from haatly.platform.adapters.settings import DEFAULT_BRAND_NAME
 from haatly.platform.domain.pagination import (
     MAX_PAGE_SIZE,
     Cursor,
@@ -159,11 +160,16 @@ def origin_of(url: str | None) -> str | None:
 
 class OriginCheckMiddleware:
     def __init__(
-        self, app: ASGIApp, allowed_origin: str, exempt_paths: Collection[str] = ()
+        self,
+        app: ASGIApp,
+        allowed_origin: str,
+        exempt_paths: Collection[str] = (),
+        brand_name: str = DEFAULT_BRAND_NAME,
     ) -> None:
         self.app = app
         self.allowed_origin = allowed_origin
         self.exempt_paths = frozenset(exempt_paths)
+        self.brand_name = brand_name
 
     def allows(self, scope: Scope) -> bool:
         if scope["method"] not in UNSAFE_METHODS or scope["path"] in self.exempt_paths:
@@ -183,20 +189,22 @@ class OriginCheckMiddleware:
                 request, 403, "origin_not_allowed", "cross-site request refused"
             )
         else:
-            response = HTMLResponse(wrong_address_page(self.allowed_origin), status_code=403)
+            body = wrong_address_page(self.allowed_origin, self.brand_name)
+            response = HTMLResponse(body, status_code=403)
         await response(scope, receive, send)
 
 
-def wrong_address_page(origin: str) -> str:
+def wrong_address_page(origin: str, brand_name: str) -> str:
+    brand = html_escape(brand_name)
     link = html_escape(origin + "/login")
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>Open Vastra Vibe at its own address</title></head>"
+        f"<title>Open {brand} at its own address</title></head>"
         '<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:3rem auto;'
         'padding:0 1rem;line-height:1.5">'
-        "<h1>Open Vastra Vibe at its own address</h1>"
-        "<p>This form was sent from a different address than Vastra Vibe's, so it was refused "
+        f"<h1>Open {brand} at its own address</h1>"
+        f"<p>This form was sent from a different address than {brand}'s, so it was refused "
         "to keep your account safe. Nothing was changed.</p>"
         f'<p><a href="{link}">Go to {html_escape(origin)}</a> and try again.</p>'
         "</body></html>"

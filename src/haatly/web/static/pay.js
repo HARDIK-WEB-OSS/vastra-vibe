@@ -34,7 +34,7 @@
       order_id: payment.provider_order_id,
       amount: Number(row.getAttribute("data-amount")),
       currency: "INR",
-      name: "Vastra Vibe",
+      name: row.getAttribute("data-brand"),
       handler: function () {
         row.querySelector("[data-pay-button]").disabled = true;
         watch(row, orderId);

@@ -68,6 +68,7 @@ def recovery_for(service: Accounts) -> Recovery:
         service.ids,
         service.clock,
         "https://haatly.test",
+        "Vastra Vibe",
     )
 
 

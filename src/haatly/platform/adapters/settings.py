@@ -1,11 +1,22 @@
 from enum import StrEnum
 from ipaddress import ip_network
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import AfterValidator, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_PRODUCTION_SECRET_LENGTH = 24
+DEFAULT_BRAND_NAME = "Vastra Vibe"
+
+
+def clean_brand_name(value: str) -> str:
+    name = value.strip() or DEFAULT_BRAND_NAME
+    if not name.isprintable():
+        raise ValueError("HAATLY_BRAND_NAME must be one line of printable text")
+    return name
+
+
+BrandName = Annotated[str, AfterValidator(clean_brand_name)]
 
 
 class Environment(StrEnum):
@@ -50,7 +61,13 @@ class Settings(BaseSettings):
     feature_checkout: bool = False
     store_approval: StoreApproval = StoreApproval.AUTO
     support_email: str = "support@localhost"
-    operator_name: str = "the Vastra Vibe team"
+    brand_name: BrandName = DEFAULT_BRAND_NAME
+    operator_name: str = ""
+
+    @model_validator(mode="after")
+    def name_the_operator(self) -> Self:
+        self.operator_name = self.operator_name.strip() or f"the {self.brand_name} team"
+        return self
 
     @property
     def trusted_proxy_list(self) -> list[str]:

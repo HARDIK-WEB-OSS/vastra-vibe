@@ -181,6 +181,9 @@ def signing(jdk: Path) -> dict[str, str]:
 def render_manifest(host: str, keystore: dict[str, str]) -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest["host"] = host
+    brand = os.environ.get("HAATLY_BRAND_NAME", "").strip()
+    if brand:
+        manifest["name"] = manifest["launcherName"] = brand
     manifest["iconUrl"] = f"https://{host}/static/icons/icon-512.png"
     manifest["maskableIconUrl"] = f"https://{host}/static/icons/maskable-512.png"
     manifest["webManifestUrl"] = f"https://{host}/manifest.webmanifest"

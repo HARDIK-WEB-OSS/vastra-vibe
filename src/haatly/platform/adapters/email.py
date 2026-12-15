@@ -5,7 +5,7 @@ import ssl
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from email.message import EmailMessage as MimeMessage
-from email.utils import parseaddr
+from email.utils import formataddr, parseaddr
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol, Self
@@ -14,6 +14,7 @@ import httpx
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from haatly.platform.adapters.settings import DEFAULT_BRAND_NAME, BrandName
 from haatly.platform.domain.email import EmailMessage, EmailSender
 
 
@@ -42,7 +43,8 @@ class EmailSettings(BaseSettings):
 
     environment: str = "development"
     email_provider: EmailProvider = EmailProvider.FILE
-    email_from: str = "Vastra Vibe <no-reply@localhost>"
+    brand_name: BrandName = DEFAULT_BRAND_NAME
+    email_from: str = "no-reply@localhost"
     email_outbox_dir: str = "build/email-outbox"
     postmark_server_token: SecretStr = SecretStr("")
     postmark_base_url: str = "https://api.postmarkapp.com"
@@ -50,6 +52,11 @@ class EmailSettings(BaseSettings):
     smtp_port: int = 587
     smtp_username: str = ""
     smtp_password: SecretStr = SecretStr("")
+
+    @property
+    def sender(self) -> str:
+        address = parseaddr(self.email_from)[1]
+        return formataddr((self.brand_name, address)) if address else self.email_from
 
     @model_validator(mode="after")
     def refuse_local_email_in_production(self) -> Self:
@@ -75,7 +82,7 @@ class EmailSettings(BaseSettings):
                 f"HAATLY_EMAIL_FROM address {sender or '(none)'} differs from "
                 f"HAATLY_SMTP_USERNAME {self.smtp_username}: Gmail rewrites or rejects mail sent "
                 "from an address it did not sign for, so it fails DKIM and lands in spam. "
-                "Send from the SMTP account's own address, written as Name <address>."
+                "Send from the SMTP account's own address."
             )
 
 
@@ -142,7 +149,7 @@ class SmtpEmailSender:
 
     async def send(self, message: EmailMessage) -> None:
         mime = MimeMessage()
-        mime["From"] = self.settings.email_from
+        mime["From"] = self.settings.sender
         mime["To"] = message.to
         mime["Subject"] = message.subject
         mime.set_content(message.body)
@@ -181,4 +188,4 @@ def email_sender(settings: EmailSettings, client: httpx.AsyncClient | None = Non
         return FileEmailSender(Path(settings.email_outbox_dir))
     if settings.email_provider is EmailProvider.SMTP:
         return SmtpEmailSender(settings)
-    return PostmarkEmailSender(client or postmark_client(settings), settings.email_from)
+    return PostmarkEmailSender(client or postmark_client(settings), settings.sender)

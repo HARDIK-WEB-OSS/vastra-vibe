@@ -10,7 +10,7 @@
   {% for entry in orders %}
   {% set order = entry.order %}
   {% set payment = entry.payment %}
-  <li class="card flex flex-wrap items-center justify-between gap-4 p-4" data-pay-order="{{ order.id }}" data-amount="{{ order.total_paise }}"{% if payment and payment.provider_order_id %} data-provider-order="{{ payment.provider_order_id }}" data-key="{{ payment.key_id }}"{% endif %}>
+  <li class="card flex flex-wrap items-center justify-between gap-4 p-4" data-pay-order="{{ order.id }}" data-brand="{{ brand }}" data-amount="{{ order.total_paise }}"{% if payment and payment.provider_order_id %} data-provider-order="{{ payment.provider_order_id }}" data-key="{{ payment.key_id }}"{% endif %}>
     <div class="text-sm">
       <p class="font-bold">Order {{ order.id[:8] }}</p>
       <p>{{ order.lines | length }} item(s) · <strong>{{ order.total_paise | rupees }}</strong></p>
@@ -31,6 +31,6 @@
 </ul>
 {% if orders and not simulated %}
 <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-<script src="/static/pay.js" defer></script>
+<script src="/static/pay.js?v={{ asset_version() }}" defer></script>
 {% endif %}
 {% endblock %}

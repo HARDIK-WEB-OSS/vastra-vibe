@@ -130,6 +130,7 @@ def attach_services(
         ids,
         clock,
         origin,
+        settings.brand_name,
     )
 
 
@@ -259,7 +260,7 @@ def create_app(
 
     exposes_docs = not resolved.environment.production_like
     app = FastAPI(
-        title="Vastra Vibe",
+        title=resolved.brand_name,
         lifespan=lifespan,
         docs_url="/docs" if exposes_docs else None,
         redoc_url=None,
@@ -268,13 +269,14 @@ def create_app(
     app.state.engine = engine
     app.state.readiness_probes = {}
     app.state.settings = resolved
-    sender = chosen.email or email_sender(EmailSettings())
+    sender = chosen.email or email_sender(EmailSettings(brand_name=resolved.brand_name))
     attach_services(app, engine, hasher or Argon2idHasher(), sender, resolved)
     register_error_handlers(app)
     app.add_middleware(
         OriginCheckMiddleware,
         allowed_origin=resolved.public_origin,
         exempt_paths=(API_PREFIX + WEBHOOK_PATH,) if checkout else (),
+        brand_name=resolved.brand_name,
     )
     app.add_middleware(RequestIdMiddleware)
     if resolved.trusted_proxy_list:

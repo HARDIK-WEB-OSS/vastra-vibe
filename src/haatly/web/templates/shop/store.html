@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "ui.html" as ui %}
 {% block title %}{{ store.name }}{% endblock %}
-{% block description %}{{ store.name }}{% if store.city %} in {{ store.city }}{% endif %} on Vastra Vibe.{% endblock %}
+{% block description %}{{ store.name }}{% if store.city %} in {{ store.city }}{% endif %} on {{ brand }}.{% endblock %}
 {% block main %}
 {% set kind_names = {"retailer": "Retailer", "wholesaler": "Wholesaler", "manufacturer": "Manufacturer"} %}
 {% set place = [store.address_line, store.city] | select | join(", ") %}

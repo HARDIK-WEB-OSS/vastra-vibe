@@ -1,3 +1,4 @@
+import hashlib
 import json
 from functools import cache
 from pathlib import Path
@@ -8,7 +9,14 @@ from fastapi import Path as PathParam
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from haatly.web.adapters.render import BASE_POLICY, ENV, HERE, asset_version, security_headers
+from haatly.web.adapters.render import (
+    BASE_POLICY,
+    ENV,
+    HERE,
+    asset_version,
+    brand_of,
+    security_headers,
+)
 
 STATIC = HERE / "static"
 TYPES = {
@@ -62,8 +70,10 @@ async def static(relative: Annotated[str, PathParam(max_length=120)]) -> Respons
 
 
 @router.get("/sw.js")
-async def service_worker() -> Response:
-    text = static_bytes("sw.js").decode("utf-8").replace("__VERSION__", asset_version())
+async def service_worker(request: Request) -> Response:
+    brand = hashlib.sha256(brand_of(request).encode("utf-8")).hexdigest()[:8]
+    version = f"{asset_version()}-{brand}"
+    text = static_bytes("sw.js").decode("utf-8").replace("__VERSION__", version)
     headers = {
         "Cache-Control": "no-cache",
         "Service-Worker-Allowed": "/",
@@ -73,10 +83,11 @@ async def service_worker() -> Response:
 
 
 @router.get("/manifest.webmanifest")
-async def manifest() -> Response:
+async def manifest(request: Request) -> Response:
+    brand = brand_of(request)
     body = {
-        "name": "Vastra Vibe",
-        "short_name": "Vastra Vibe",
+        "name": brand,
+        "short_name": brand,
         "description": "Shop from local sellers you trust.",
         "id": "/",
         "start_url": "/?source=pwa",
@@ -102,8 +113,8 @@ async def manifest() -> Response:
 
 
 @router.get("/offline")
-async def offline() -> HTMLResponse:
-    body = ENV.get_template("offline.html").render()
+async def offline(request: Request) -> HTMLResponse:
+    body = ENV.get_template("offline.html").render(brand=brand_of(request))
     headers = security_headers(BASE_POLICY, private=False)
     return HTMLResponse(body, headers=headers)
 

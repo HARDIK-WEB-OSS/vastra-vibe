@@ -169,7 +169,7 @@ def here(request: Request) -> str:
     return safe_next(path)
 
 
-ASSETS = ("app.css", "app.js", "htmx.min.js", "vendor/motion.js")
+ASSETS = ("app.css", "app.js", "htmx.min.js", "pay.js", "vendor/motion.js")
 
 
 @cache
@@ -236,6 +236,10 @@ def flash_is_warning(request: Request) -> bool:
     return request.cookies.get(FLASH_COOKIE, "") in WARNING_FLASHES
 
 
+def brand_of(request: Request) -> str:
+    return str(request.app.state.settings.brand_name)
+
+
 def html(
     request: Request,
     template: str,
@@ -247,6 +251,7 @@ def html(
     page = ENV.get_template(template)
     body = page.render(
         request=request,
+        brand=brand_of(request),
         flash=flash_of(request),
         flash_warning=flash_is_warning(request),
         stamp=stamp_of(request),
@@ -262,7 +267,8 @@ def html(
 
 
 def fragment(request: Request, template: str, context: dict[str, Any]) -> HTMLResponse:
-    body = ENV.get_template(template).render(request=request, **context)
+    page = ENV.get_template(template)
+    body = page.render(request=request, brand=brand_of(request), **context)
     return HTMLResponse(body, headers=security_headers(BASE_POLICY, private=True))
 
 

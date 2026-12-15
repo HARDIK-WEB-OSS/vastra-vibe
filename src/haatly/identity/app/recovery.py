@@ -65,6 +65,7 @@ class Recovery:
     ids: IdSource
     clock: Clock
     origin: str
+    brand: str
 
     async def deliver(self, message: EmailMessage) -> None:
         try:
@@ -101,9 +102,9 @@ class Recovery:
         try:
             await uow.users.add(user)
         except EmailTakenError:
-            return already_registered(user.email, self.origin)
+            return already_registered(user.email, self.origin, self.brand)
         token = await self.issue(uow, user.id, TokenPurpose.VERIFY, now)
-        return verification(user.email, self.origin, token)
+        return verification(user.email, self.origin, token, self.brand)
 
     async def verify(self, token: str) -> UUID:
         now = self.clock.now()
@@ -124,7 +125,7 @@ class Recovery:
             if user is None:
                 return
             token = await self.issue(uow, user.id, TokenPurpose.RESET, now)
-        await self.deliver(reset_message(email, self.origin, token))
+        await self.deliver(reset_message(email, self.origin, token, self.brand))
 
     async def reset(self, token: str, new_password: str) -> None:
         password_hash = await self.hasher.hash(check_password(new_password))
@@ -144,7 +145,7 @@ class Recovery:
             if user is None or user.email_verified_at is not None:
                 return
             token = await self.issue(uow, user.id, TokenPurpose.VERIFY, now)
-        await self.deliver(verification(user.email, self.origin, token))
+        await self.deliver(verification(user.email, self.origin, token, self.brand))
 
     async def is_verified(self, user_id: UUID) -> bool:
         async with self.uow_factory(SYSTEM) as uow:
@@ -164,29 +165,29 @@ class Recovery:
             await record_audit(uow, self.ids, self.clock, what)
 
 
-def verification(email: str, origin: str, token: str) -> EmailMessage:
+def verification(email: str, origin: str, token: str, brand: str) -> EmailMessage:
     body = (
-        "Welcome to Vastra Vibe.\n\n"
+        f"Welcome to {brand}.\n\n"
         f"Confirm your email address: {origin}/account/verify?token={token}\n\n"
         "The link works once and expires in 24 hours. If you did not sign up, ignore this email."
     )
-    return EmailMessage(email, "Confirm your email for Vastra Vibe", body, "verify")
+    return EmailMessage(email, f"Confirm your email for {brand}", body, "verify")
 
 
-def already_registered(email: str, origin: str) -> EmailMessage:
+def already_registered(email: str, origin: str, brand: str) -> EmailMessage:
     body = (
-        "Someone tried to create a Vastra Vibe account with this email address, "
+        f"Someone tried to create a {brand} account with this email address, "
         "but you already have one.\n\n"
         f"If you forgot your password, reset it here: {origin}/account/reset\n\n"
         "If it was not you, no action is needed."
     )
-    return EmailMessage(email, "You already have a Vastra Vibe account", body, "already_registered")
+    return EmailMessage(email, f"You already have a {brand} account", body, "already_registered")
 
 
-def reset_message(email: str, origin: str, token: str) -> EmailMessage:
+def reset_message(email: str, origin: str, token: str, brand: str) -> EmailMessage:
     body = (
-        f"Reset your Vastra Vibe password: {origin}/account/reset?token={token}\n\n"
+        f"Reset your {brand} password: {origin}/account/reset?token={token}\n\n"
         "The link works once and expires in 30 minutes. Resetting signs you out everywhere.\n"
         "If you did not ask for this, ignore this email."
     )
-    return EmailMessage(email, "Reset your Vastra Vibe password", body, "reset")
+    return EmailMessage(email, f"Reset your {brand} password", body, "reset")

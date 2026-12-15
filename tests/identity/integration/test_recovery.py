@@ -126,6 +126,7 @@ async def test_reset_and_verify_tokens_expire(app_engine: AsyncEngine, seeder: S
         Uuid7Source(clock),
         clock,
         "https://haatly.test",
+        "Vastra Vibe",
     )
     email = f"{unique('late')}@example.test"
     await recovery.register(email, PASSWORD, PRIVACY_VERSION, "10.1.1.1")
@@ -273,6 +274,13 @@ async def test_smtp_sends_over_starttls_and_always_quits() -> None:
 
     with pytest.raises(EmailNotSentError):
         await SmtpEmailSender(settings, unreachable).send(message)
+
+
+def test_the_sender_name_is_always_the_brand() -> None:
+    assert smtp_settings(email_from="a@b.test").sender == "Vastra Vibe <a@b.test>"
+    renamed = smtp_settings(email_from="Haatly <a@b.test>", brand_name="Loom & Co")
+    assert renamed.sender == "Loom & Co <a@b.test>"
+    assert smtp_settings(email_from="").sender == ""
 
 
 async def test_smtp_settings_guard_production() -> None:
