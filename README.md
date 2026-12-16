@@ -6,9 +6,44 @@ Find the stores around you, join the ones you trust, fill your bag and pick it u
 counter. Every store keeps its own regulars, its own prices and its own parchis. No online
 payment: you pay at the store.
 
-- **Buyers** browse nearby stores by PIN code, become members, and order to pick up.
-- **Sellers** run their shop, their products and their members in one place.
-- **Stores** trade goods with each other using a maal parchi.
+**[Open the website](https://vastravibe.indiasouthcentral.cloudapp.azure.com)** ·
+**[Download the Android app (APK)](https://vastravibe.indiasouthcentral.cloudapp.azure.com/download/android)**
+
+The APK needs Android 7 or newer. Your phone will ask you to allow installs from your browser.
+
+## What you can do
+
+**Buyers**
+
+- Find stores near your PIN code and ask to join the ones you like.
+- Fill one bag from many stores. Each store gets its own slip.
+- Order to pick up, book a visit, or ask a store for something you can't find.
+- Review a store after a real pickup, visit or order. Every review is verified.
+
+**Sellers**
+
+- Open a store and add products with photos, sizes, colours and stock.
+- Choose who sees your products and prices: everyone, or members only.
+- Handle pickup orders, visits, requests and members in one place, and reply to reviews.
+
+**Store to store**
+
+- Connect with retailers, wholesalers and manufacturers.
+- Order stock in bulk on a *maal parchi*, then review each other as trade partners.
+
+## A few words from the bazaar
+
+| Word | Meaning |
+|---|---|
+| Khata | A shopkeeper's ledger. The whole site is designed to look like one. |
+| Parchi | The paper slip you get with an order. |
+| Maal | Goods or stock. |
+
+## Under the hood
+
+Python and FastAPI, server-rendered pages with a little htmx, PostgreSQL with row-level
+security so each store's data stays its own, and TigerBeetle for the ledger. Automated tests
+check that members-only prices never reach anyone else.
 
 ## Run it locally
 
@@ -28,3 +63,7 @@ Want to help? Read [Contributing](CONTRIBUTING.md).
 
 PIN code data: India Post via [data.gov.in](https://data.gov.in), Government Open Data
 License – India.
+
+## License
+
+Vastra Vibe is released under the [MIT License](LICENSE).

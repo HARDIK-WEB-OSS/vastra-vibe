@@ -74,6 +74,7 @@ SYNTAX_BY_NAME: dict[str, Syntax] = {
 EXEMPT_SUFFIXES = frozenset(
     {".md", ".png", ".jpg", ".jpeg", ".ico", ".woff2", ".svg", ".gz", ".apk"}
 )
+EXEMPT_NAMES = frozenset({"LICENSE"})
 
 
 def is_allowed_python_comment(comment: str, row: int, column: int) -> bool:
@@ -172,7 +173,7 @@ def syntax_for(path: Path) -> Syntax | None:
 
 
 def file_violations(path: Path) -> list[Violation]:
-    if path.suffix in EXEMPT_SUFFIXES:
+    if path.suffix in EXEMPT_SUFFIXES or path.name in EXEMPT_NAMES:
         return []
     text = path.read_text(encoding="utf-8")
     if path.suffix in {".py", ".pyi"}:
