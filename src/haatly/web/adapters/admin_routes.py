@@ -15,18 +15,16 @@ NAV = (
     ("/admin", "Stores"),
     ("/admin/jobs", "Dead jobs"),
     ("/admin/reconciliation", "Reconciliation"),
+    ("/admin/reviews", "Reviews"),
     ("/admin/audit", "Audit log"),
     ("/admin/users", "Users"),
 )
+COMMERCE_FREE = {"/admin", "/admin/reviews", "/admin/audit", "/admin/users"}
 STATUSES = ("pending", "active", "suspended")
 
 
 def admin_page(visit: Visit, current: str, **values: Any) -> dict[str, Any]:
-    nav = [
-        item
-        for item in NAV
-        if visit.checkout or item[0] in {"/admin", "/admin/audit", "/admin/users"}
-    ]
+    nav = [item for item in NAV if visit.checkout or item[0] in COMMERCE_FREE]
     return visit.page(nav=nav, current=current, **values)
 
 

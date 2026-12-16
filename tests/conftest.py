@@ -45,6 +45,9 @@ TEST_PASSWORDS = {
 }
 TEST_WEBHOOK_SECRET = "whsec_test_0123456789"
 TRUNCATED_TABLES = (
+    "reviews.review_reports",
+    "reviews.store_reviews",
+    "reviews.trade_reviews",
     "trade.bulk_lines",
     "trade.bulk_orders",
     "trade.wholesale_terms",

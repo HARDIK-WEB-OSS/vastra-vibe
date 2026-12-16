@@ -21,11 +21,11 @@
       {% if profile.opening_hours %}<div><dt class="inline font-semibold">Hours:</dt> <dd class="inline">{{ profile.opening_hours }}</dd></div>{% endif %}
       {% if profile.min_order_note %}<div><dt class="inline font-semibold">Minimum order:</dt> <dd class="inline">{{ profile.min_order_note }}</dd></div>{% endif %}
     </dl>
-    <p class="mt-3 text-sm"><a class="link" href="/s/{{ profile.slug }}">See their shop page</a></p>
+    {% if profile.is_live %}<p class="mt-3 text-sm"><a class="link" href="/s/{{ profile.slug }}">See {{ "your" if mine else "their" }} shop page</a></p>{% else %}<p class="mt-3 text-sm text-gray-700">This store is not published right now, so it has no shop page.</p>{% endif %}
   </div>
 </section>
 
-{% if not state or state == "declined" %}
+{% if profile.is_live and not mine and (not state or state == "declined") %}
 <form method="post" action="/seller/trade/stores/{{ profile.id }}/connect" class="card mb-8 space-y-3 p-5">
   <h2 class="eyebrow">Connect</h2>
   <p class="text-sm text-gray-700">Once they accept, you see their wholesale prices and minimum quantities and can send them a maal parchi.</p>
@@ -89,6 +89,9 @@
 </section>
 {% endif %}
 
+{% include "seller/_trade_reviews.html" %}
+
+{% if profile.is_live and not mine %}
 <form method="post" action="/seller/trade/stores/{{ profile.id }}/enquire" class="card space-y-3 p-5">
   <h2 class="eyebrow">Send an enquiry</h2>
   <p class="text-sm text-gray-700">Ask about products, rates and minimum quantities. You do not need to be connected.</p>
@@ -96,4 +99,5 @@
   {{ ui.textarea("body", "Message", required=True, rows=3, maxlength=2000) }}
   <button class="btn-outline">Send enquiry</button>
 </form>
+{% endif %}
 {% endblock %}

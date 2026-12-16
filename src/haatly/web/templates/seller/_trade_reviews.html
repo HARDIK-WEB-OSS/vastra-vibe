@@ -1,0 +1,28 @@
+{% import "reviews.html" as rv %}
+<section id="trade-reviews" class="mb-8 scroll-mt-24" aria-labelledby="trade-reviews-title">
+  <div class="double-rule mb-4 pb-3">
+    <p class="eyebrow">Seen by sellers only</p>
+    <h2 id="trade-reviews-title" class="display mt-1 text-3xl">Trade reviews{% if book.count %} <span class="ledger align-middle text-base text-gray-600">{{ "%.1f" | format(book.average) }} of 5 · {{ book.count }}</span>{% endif %}</h2>
+  </div>
+  {{ ui.error(review_error) }}
+  {% if book["items"] %}
+  <ol class="card divide-y divide-rule">
+    {% for review in book["items"] %}
+    <li class="khata-entry">{{ rv.heading(review, "You" if review.mine else review.author, "maal order") }}</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="text-sm text-gray-700">No trade reviews yet.</p>
+  {% endif %}
+  {% if book.can_write %}
+  <form method="post" action="/seller/trade/stores/{{ profile.id }}/review" class="card mt-4 space-y-4 p-5">
+    <h3 class="eyebrow">{{ "Edit your trade review" if book.mine else "Review this trade partner" }}</h3>
+    {{ rv.rating_input(book.mine.rating if book.mine else 0) }}
+    {{ ui.textarea("text", "Your review", value=book.mine.text if book.mine else "", required=True, rows=4, maxlength=1000) }}
+    <button class="btn-primary">{{ "Save changes" if book.mine else "Post trade review" }}</button>
+  </form>
+  {% if book.mine %}<form method="post" action="/seller/trade/stores/{{ profile.id }}/review/delete" class="mt-3"><button class="btn-ghost" data-confirm="Delete your trade review?">Delete my trade review</button></form>{% endif %}
+  {% elif profile.id != store.id %}
+  <p class="mt-3 text-sm text-gray-700">You can review each other after a maal parchi is completed.</p>
+  {% endif %}
+</section>

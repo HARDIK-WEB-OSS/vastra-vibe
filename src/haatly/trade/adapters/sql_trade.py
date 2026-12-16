@@ -23,10 +23,11 @@ from haatly.trade.domain.model import (
     ConnectionStatus,
     Enquiry,
     Message,
+    Partner,
     Terms,
 )
 
-NAMES = text("SELECT id, name, slug FROM stores.directory WHERE id = ANY(:ids)")
+PARTNERS = text("SELECT id, name, slug, kinds, city, is_live FROM trade.partners(:ids)")
 IS_LIVE = text("SELECT stores.is_live(:store_id)")
 CONNECTIONS = text("""
 SELECT id, from_store_id, to_store_id, status, note, created_at FROM trade.connections
@@ -95,11 +96,16 @@ class Repository:
     def __init__(self, connection: AsyncConnection) -> None:
         self.connection = connection
 
-    async def names(self, store_ids: set[UUID]) -> dict[UUID, tuple[str, str]]:
+    async def partners(self, store_ids: set[UUID]) -> list[Partner]:
         if not store_ids:
-            return {}
-        rows = await self.connection.execute(NAMES, {"ids": list(store_ids)})
-        return {row.id: (row.name, row.slug) for row in rows}
+            return []
+        return [
+            Partner(row.id, row.name, row.slug, tuple(row.kinds), row.city, row.is_live)
+            for row in await self.connection.execute(PARTNERS, {"ids": list(store_ids)})
+        ]
+
+    async def names(self, store_ids: set[UUID]) -> dict[UUID, tuple[str, str]]:
+        return {item.id: (item.name, item.slug) for item in await self.partners(store_ids)}
 
 
 class SqlConnectionRepository(Repository):
@@ -142,6 +148,10 @@ class SqlConnectionRepository(Repository):
     async def answer(self, connection_id: UUID, status: ConnectionStatus, store_id: UUID) -> bool:
         params = {"id": connection_id, "status": status.value, "store_id": store_id}
         return (await self.connection.execute(ANSWER, params)).first() is not None
+
+    async def partner(self, store_id: UUID) -> Partner | None:
+        found = await self.partners({store_id})
+        return found[0] if found else None
 
     async def store_is_live(self, store_id: UUID) -> bool:
         return bool((await self.connection.execute(IS_LIVE, {"store_id": store_id})).scalar())

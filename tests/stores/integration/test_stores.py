@@ -76,6 +76,15 @@ async def test_a_store_is_public_only_once_approved_and_published(
         "name": response.json()["name"],
         "slug": response.json()["slug"],
         "description": "",
+        "kinds": ["retailer"],
+        "address_line": "",
+        "city": "",
+        "phone": "",
+        "opening_hours": "",
+        "benefits": [],
+        "min_order_note": "",
+        "price_visibility": "members",
+        "is_live": True,
     }
     audit = await system_rows(
         app_engine,

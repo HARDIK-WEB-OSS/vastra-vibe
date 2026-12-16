@@ -471,6 +471,59 @@
     right: 0.9rem;
   }
 
+  .stars {
+    display: inline-flex;
+    gap: 0.2rem;
+    transform: rotate(-2deg);
+  }
+
+  .star {
+    width: 1.35rem;
+    height: 1.35rem;
+    padding: 0.15rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.15rem;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.6 2.15'/%3E%3C/filter%3E%3Crect width='120' height='60' filter='url(%23g)'/%3E%3C/svg%3E");
+    mask-size: 120px 60px;
+  }
+
+  .star:nth-child(even) {
+    transform: rotate(3deg) translateY(1px);
+  }
+
+  .star-on {
+    color: var(--color-brand-700);
+    fill: currentColor;
+  }
+
+  .star-off {
+    color: var(--color-gray-400);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  .khata-entry {
+    position: relative;
+    padding: 1.25rem 1.1rem 1.25rem 2.6rem;
+  }
+
+  .khata-entry::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 1.5rem;
+    border-left: 3px double rgb(176 58 46 / 0.45);
+  }
+
+  .counter-entry {
+    margin-top: 1rem;
+    margin-left: 1.25rem;
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 2px solid var(--color-indigo-700);
+  }
+
   .drawer {
     position: fixed;
     inset: 0 0 0 auto;

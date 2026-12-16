@@ -1,0 +1,37 @@
+{% extends "admin/layout.html" %}
+{% import "ui.html" as ui %}
+{% import "reviews.html" as rv %}
+{% block title %}Reviews{% endblock %}
+{% block panel %}
+{{ ui.section_title("Reviews", "Reviews that people reported. Hiding, restoring and keeping are written to the audit log.") }}
+<nav class="mb-5 flex gap-2" aria-label="Show">
+  <a href="/admin/reviews" class="{{ 'chip' if hidden else 'chip-on' }}"{% if not hidden %} aria-current="page"{% endif %}>Reported</a>
+  <a href="/admin/reviews?show=hidden" class="{{ 'chip-on' if hidden else 'chip' }}"{% if hidden %} aria-current="page"{% endif %}>Hidden</a>
+</nav>
+{% if page["items"] %}
+<ol class="card divide-y divide-rule">
+  {% for item in page["items"] %}
+  <li class="khata-entry">
+    <p class="eyebrow mb-2">About {{ item.store_name }}</p>
+    {{ rv.heading(item.review, "Customer", rv.VERIFIED[item.review.verified]) }}
+    {{ rv.reply_of(item.review, item.store_name) }}
+    {% if item.reasons %}
+    <p class="mt-4 text-sm font-semibold">{{ item.reasons | length }} {{ "report" if item.reasons | length == 1 else "reports" }}</p>
+    <ul class="mt-1 list-disc pl-5 text-sm">{% for reason in item.reasons %}<li class="break-words">{{ reason }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="mt-4 flex flex-wrap gap-2">
+      {% if item.review.hidden %}
+      {{ ui.post_button("/admin/reviews/" ~ item.review.id ~ "/restore", "Show it again", form_key, "btn-outline") }}
+      {% else %}
+      {{ ui.post_button("/admin/reviews/" ~ item.review.id ~ "/hide", "Hide review", form_key, "btn-primary", "Hide this review from everyone?") }}
+      {{ ui.post_button("/admin/reviews/" ~ item.review.id ~ "/dismiss", "Keep it", form_key, "btn-outline") }}
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{{ rv.pager(request, page) }}
+{% else %}
+<p class="text-sm text-gray-700">{{ "No hidden reviews." if hidden else "No reported reviews." }}</p>
+{% endif %}
+{% endblock %}

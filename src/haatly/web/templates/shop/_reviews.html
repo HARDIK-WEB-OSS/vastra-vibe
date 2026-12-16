@@ -1,0 +1,33 @@
+{% import "reviews.html" as rv %}
+{% set place = "/s/" ~ store.slug %}
+<section id="reviews" class="order-3 mt-12 scroll-mt-24" aria-labelledby="reviews-title">
+  <div class="double-rule flex flex-wrap items-end justify-between gap-4 pb-4">
+    <div>
+      <p class="eyebrow">What visitors wrote</p>
+      <h2 id="reviews-title" class="display mt-1 text-4xl">Reviews{% if store.rating and store.rating.count %} <span class="ledger align-middle text-base text-gray-600">{{ "%.1f" | format(store.rating.average) }} of 5 · {{ store.rating.count }}</span>{% endif %}</h2>
+    </div>
+    {% if standing and standing.can_write %}
+    <a href="{{ place }}/review" class="btn-accent">{{ "Edit your review" if standing.mine else "Write a review" }}</a>
+    {% endif %}
+  </div>
+  {% if not readable %}
+  <p class="mt-5 text-sm text-gray-700">Reviews of this store are for members only. {% if me %}Ask to join to read them.{% else %}<a class="link" href="/login?next={{ place }}">Sign in</a> and join to read them.{% endif %}</p>
+  {% endif %}
+  {% if readable or reviews["items"] %}
+  {% if store.rating and store.rating.count %}<div class="mt-5">{{ rv.filters(place, chosen, "#reviews") }}</div>{% endif %}
+  {% if reviews["items"] %}
+  <ol class="card mt-5 divide-y divide-rule">
+    {% for review in reviews["items"] %}
+    <li class="khata-entry">
+      {{ rv.heading(review, "You" if review.mine else "Customer", rv.VERIFIED[review.verified]) }}
+      {{ rv.reply_of(review, store.name) }}
+      {% if not review.mine %}{{ rv.report_form(review, place, me is not none) }}{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="mt-5 text-sm text-gray-700">{% if chosen %}No {{ chosen }}-star reviews.{% else %}No reviews yet. You can write one after a pickup, visit or order here.{% endif %}</p>
+  {% endif %}
+  {{ rv.pager(request, reviews, "#reviews") }}
+  {% endif %}
+</section>

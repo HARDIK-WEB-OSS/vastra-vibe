@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from haatly.web.adapters.context import Visit, VisitDep
 from haatly.web.adapters.forms import form_of, paise_of
 from haatly.web.adapters.internal import ApiFailure
+from haatly.web.adapters.ratings import review_links
 from haatly.web.adapters.render import INDIA, html, redirect
 from haatly.web.adapters.seller_routes import guard, seller_page
 
@@ -139,7 +140,9 @@ async def order_pickup(product_id: UUID, request: Request, visit: VisitDep) -> R
 async def account_list(request: Request, visit: Visit, path: str, template: str) -> Response:
     visit.require()
     items = await visit.api.get(path)
-    return html(request, template, visit.page(items=items, error=error_of(request)))
+    links = {} if path == "/me/requests" else await review_links(visit, items)
+    context = visit.page(items=items, error=error_of(request), review_links=links)
+    return html(request, template, context)
 
 
 @router.get("/account/requests")

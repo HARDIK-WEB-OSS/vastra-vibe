@@ -73,6 +73,12 @@ from haatly.platform.public import (
 )
 from haatly.platform.public import router as platform_router
 from haatly.reconciliation.public import SqlReconciliationUnitOfWorkFactory, reconciliation_router
+from haatly.reviews.public import (
+    Reviews,
+    SqlReviewsUnitOfWorkFactory,
+    TradeReviews,
+    reviews_router,
+)
 from haatly.services import Commerce, build_commerce, payment_provider
 from haatly.shopping.public import Shopping, SqlShoppingUnitOfWorkFactory, shopping_router
 from haatly.stores.public import (
@@ -120,6 +126,9 @@ def attach_services(
     app.state.engagement = Engagement(SqlEngagementUnitOfWorkFactory(engine), ids, clock)
     app.state.notifications = Notifications(SqlNotificationsUnitOfWorkFactory(engine), clock)
     app.state.trade = Trade(SqlTradeUnitOfWorkFactory(engine), ids, clock)
+    reviewing = SqlReviewsUnitOfWorkFactory(engine)
+    app.state.reviews = Reviews(reviewing, ids, clock, limiter)
+    app.state.trade_reviews = TradeReviews(reviewing, ids, clock, limiter)
     app.state.admin_desk = AdminDesk(SqlAdminUnitOfWorkFactory(engine), ids, clock)
     app.state.recovery = Recovery(
         SqlIdentityUnitOfWorkFactory(engine),
@@ -178,6 +187,7 @@ CORE_ROUTERS = (
     engagement_router,
     notifications_router,
     trade_router,
+    reviews_router,
     admin_desk_router,
 )
 COMMERCE_ROUTERS = (

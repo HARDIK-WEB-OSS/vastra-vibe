@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% import "reviews.html" as rv %}
+{% block title %}Review {{ store.name }}{% endblock %}
+{% block main %}
+<div class="mx-auto max-w-xl">
+  <nav aria-label="Breadcrumb" class="mb-4 text-sm"><a href="/s/{{ store.slug }}" class="link">{{ store.name }}</a></nav>
+  {{ ui.section_title("Edit your review" if standing.mine else "Write a review", "Your name and email are never shown.", store.name) }}
+  {{ ui.error(error) }}
+  {% if standing.can_write %}
+  <form method="post" action="/s/{{ store.slug }}/review" class="card mt-4 space-y-5 p-5">
+    <p><span class="stamp stamp-leaf">Verified: {{ rv.VERIFIED[standing.mine.verified if standing.mine else standing.evidence] }}</span></p>
+    {{ rv.rating_input(values.rating) }}
+    {{ ui.textarea("text", "Your review", value=values.text, required=True, rows=6, maxlength=1000) }}
+    <p class="text-xs text-gray-600">Up to 1,000 characters.{% if store.rating and store.rating.members_only %} Only members of this store can read it.{% else %} Anyone can read it.{% endif %}</p>
+    <button class="btn-primary w-full">{{ "Save changes" if standing.mine else "Post review" }}</button>
+  </form>
+  {% if standing.mine %}
+  <form method="post" action="/s/{{ store.slug }}/review/delete" class="mt-4 text-center">{{ ui.hidden_key(form_key) }}<button class="btn-ghost" data-confirm="Delete your review?">Delete my review</button></form>
+  {% endif %}
+  {% elif standing.mine %}
+  <p class="card p-5 text-sm">An administrator hid your review after a report. It cannot be changed or deleted.</p>
+  {% else %}
+  <p class="card p-5 text-sm">You can review {{ store.name }} after a completed pickup, visit or order there.</p>
+  {% endif %}
+</div>
+{% endblock %}

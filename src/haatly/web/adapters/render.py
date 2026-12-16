@@ -66,6 +66,14 @@ FLASHES = {
     "visit_requested": "Visit requested. The store will confirm it.",
     "pickup_placed": "Order placed. We will tell you when it is ready; pay when you collect.",
     "uploaded": "Image uploaded.",
+    "review_saved": "Your review is in the book.",
+    "review_deleted": "Your review is deleted.",
+    "review_reported": "Report sent. An administrator will look at it.",
+    "review_not_reported": "The report could not be sent. Write a short reason and try again.",
+    "reply_saved": "Your reply is public now.",
+    "review_hidden": "The review is hidden.",
+    "review_restored": "The review is shown again.",
+    "review_kept": "The reports are closed and the review stays.",
 }
 STAMPS = {
     "added_to_cart": ("Added", "stamp-leaf"),
@@ -83,6 +91,13 @@ STAMPS = {
     "request_sent": ("Sent", "stamp-ink"),
     "visit_requested": ("Booked", "stamp-ink"),
     "uploaded": ("Saved", "stamp-leaf"),
+    "review_saved": ("Written", "stamp-ink"),
+    "review_deleted": ("Deleted", "stamp-muted"),
+    "review_reported": ("Reported", "stamp-ink"),
+    "reply_saved": ("Replied", "stamp-ink"),
+    "review_hidden": ("Hidden", "stamp-muted"),
+    "review_restored": ("Restored", "stamp-leaf"),
+    "review_kept": ("Kept", "stamp-leaf"),
 }
 FLASH_COOKIE = "haatly_flash"
 PIN_COOKIE = "haatly_pin"
@@ -221,7 +236,9 @@ def security_headers(policy: tuple[str, ...], private: bool) -> dict[str, str]:
     return headers
 
 
-WARNING_FLASHES = frozenset({"pin_invalid", "pin_unknown", "store_created_pending"})
+WARNING_FLASHES = frozenset(
+    {"pin_invalid", "pin_unknown", "store_created_pending", "review_not_reported"}
+)
 
 
 def flash_of(request: Request) -> str | None:

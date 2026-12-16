@@ -71,7 +71,9 @@ SYNTAX_BY_NAME: dict[str, Syntax] = {
     ".editorconfig": EDITORCONFIG,
     ".python-version": PLAIN,
 }
-EXEMPT_SUFFIXES = frozenset({".md", ".png", ".jpg", ".jpeg", ".ico", ".woff2", ".svg", ".gz"})
+EXEMPT_SUFFIXES = frozenset(
+    {".md", ".png", ".jpg", ".jpeg", ".ico", ".woff2", ".svg", ".gz", ".apk"}
+)
 
 
 def is_allowed_python_comment(comment: str, row: int, column: int) -> bool:

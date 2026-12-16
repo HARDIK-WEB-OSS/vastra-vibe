@@ -19,6 +19,7 @@
     {% if item.reply %}<p class="mt-3 rounded-md bg-brand-50 p-3 text-sm"><span class="font-semibold">The store says:</span> {{ item.reply }}</p>{% endif %}
     <div class="mt-3 flex flex-wrap gap-2">
       {% if item.status == "rescheduled" %}{{ ui.post_button("/account/visits/" ~ item.id ~ "/accept", "Accept the new time", form_key, "btn-primary min-h-9") }}{% endif %}
+      {% if item.store_id in review_links and item.status == "confirmed" %}<a class="btn-outline" href="/s/{{ review_links[item.store_id].slug }}/review">{{ "Edit your review" if review_links[item.store_id].written else "Review this store" }}</a>{% endif %}
       {% if item.status in ("requested", "rescheduled", "confirmed") %}{{ ui.post_button("/account/visits/" ~ item.id ~ "/cancel", "Cancel visit", form_key, "btn-ghost min-h-9", "Cancel this visit?") }}{% endif %}
     </div>
   </li>

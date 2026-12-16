@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "ui.html" as ui %}
+{% import "reviews.html" as rv %}
 {% block title %}{{ store.name }}{% endblock %}
 {% block description %}{{ store.name }}{% if store.city %} in {{ store.city }}{% endif %} on {{ brand }}.{% endblock %}
 {% block main %}
@@ -16,6 +17,7 @@
         <p class="mt-3 font-mono text-xs tracking-[0.14em] uppercase gilt">
           {% for kind in store.kinds %}{{ kind_names.get(kind, kind) }}{% if not loop.last %} · {% endif %}{% endfor %}{% if store.city %} · {{ store.city }}{% endif %}
         </p>
+        {% if store.rating and store.rating.count %}<p class="mt-3"><a href="#reviews" class="text-gold-300 underline decoration-gold-300/40 underline-offset-4">{{ rv.summary(store.rating) }}</a></p>{% endif %}
         {% if store.description and store.description != store.name %}<p class="mt-5 max-w-xl whitespace-pre-line text-[15px] leading-relaxed text-gold-100/90">{{ store.description }}</p>{% endif %}
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -112,5 +114,6 @@
   </div>
   <template id="grid-skeleton">{{ ui.card_skeletons(8) }}</template>
 </section>
+{% include "shop/_reviews.html" %}
 </div>
 {% endblock %}

@@ -81,7 +81,7 @@ def test_the_command_line_imports_and_reports(
 ) -> None:
     path = write_fixture(tmp_path / "pincodes.csv")
     try:
-        assert import_pins_main([], migrated) == 2
+        assert import_pins_main([str(path), str(path)], migrated) == 2
         assert import_pins_main([str(tmp_path / "missing.csv")], migrated) == 2
         assert import_pins_main([str(path)], migrated) == 0
         assert import_pins_main([str(path)], migrated) == 0

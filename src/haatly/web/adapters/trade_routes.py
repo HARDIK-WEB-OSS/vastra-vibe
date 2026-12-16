@@ -8,6 +8,7 @@ from haatly.web.adapters.context import Visit, VisitDep
 from haatly.web.adapters.forms import form_of, paise_of
 from haatly.web.adapters.internal import ApiFailure
 from haatly.web.adapters.render import html, redirect
+from haatly.web.adapters.review_routes import failure_text
 from haatly.web.adapters.seller_routes import STORE_KINDS, guard, seller_page
 
 router = APIRouter(include_in_schema=False)
@@ -18,6 +19,9 @@ FAILURES = {
     "invalid": "Check the quantities: each line must meet the store's minimum order.",
     "validation_error": "Check the details and try again.",
 }
+UNPUBLISHED = dict.fromkeys(
+    ("description", "address_line", "phone", "opening_hours", "min_order_note"), ""
+)
 KIND_FILTERS = (("", "All types"), *((value, label) for value, label, _ in STORE_KINDS))
 
 
@@ -65,11 +69,19 @@ async def trade_home(request: Request, visit: VisitDep) -> Response:
     )
 
 
+async def profile_of(visit: Visit, store_id: UUID | str) -> dict[str, Any] | None:
+    found: dict[str, Any] | None = await visit.api.maybe(f"/stores/{store_id}")
+    if found is not None:
+        return found
+    partner = await visit.api.maybe(f"/seller/trade/stores/{store_id}")
+    return None if partner is None else {**UNPUBLISHED, **partner}
+
+
 @router.get("/seller/trade/stores/{store_id}")
 async def business(store_id: UUID, request: Request, visit: VisitDep) -> Response:
     if (blocked := await guard(visit)) is not None:
         return blocked
-    profile = await visit.api.maybe(f"/stores/{store_id}")
+    profile = await profile_of(visit, store_id)
     if profile is None:
         return html(request, "errors/404.html", visit.page(), status=404)
     mine = str(visit.store["id"]) if visit.store else ""
@@ -81,6 +93,7 @@ async def business(store_id: UUID, request: Request, visit: VisitDep) -> Respons
         else None
     )
     photos = await visit.api.maybe(f"/stores/{store_id}/photos") or []
+    book = await visit.api.get(f"/seller/trade/stores/{store_id}/reviews")
     return await page(
         request,
         visit,
@@ -89,6 +102,9 @@ async def business(store_id: UUID, request: Request, visit: VisitDep) -> Respons
         state=state,
         terms=terms or [],
         photos=photos,
+        mine=mine == str(store_id),
+        book=book,
+        review_error=failure_text(request.query_params.get("review_error", "")),
     )
 
 
@@ -151,7 +167,7 @@ async def thread(enquiry_id: UUID, request: Request, visit: VisitDep) -> Respons
         return html(request, "errors/404.html", visit.page(), status=404)
     mine = str(visit.store["id"]) if visit.store else ""
     other = item["to_store_id"] if item["from_store_id"] == mine else item["from_store_id"]
-    profile = await visit.api.maybe(f"/stores/{other}") or {"name": "The other store"}
+    profile = await profile_of(visit, other) or {"name": "The other store"}
     return await page(
         request, visit, "seller/enquiry.html", item=item, mine=mine, other=profile, other_id=other
     )

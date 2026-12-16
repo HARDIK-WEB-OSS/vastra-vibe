@@ -2,6 +2,7 @@
   <p class="eyebrow text-gold-300!">{% for k in store.kinds %}{{ kind_names.get(k, k) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
   <div>
     <p class="display text-3xl leading-tight text-sheet">{{ store.name }}</p>
+    {% if store.rating %}{% import "reviews.html" as rv %}<p class="mt-2 text-sm text-gold-300">{{ rv.summary(store.rating) }}</p>{% endif %}
     <p class="mt-2 font-mono text-[11px] tracking-[0.14em] uppercase text-gold-100/80">{% if store.distance_km is defined %}{{ "%.1f" | format(store.distance_km) }} km{% if store.city %} · {% endif %}{% endif %}{{ store.city or "" }}{% if not store.city and store.distance_km is not defined %}Visit to join{% endif %}</p>
   </div>
 </a>

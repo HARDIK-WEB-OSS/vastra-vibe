@@ -78,6 +78,16 @@ class ConnectionOut(BaseModel):
     other_slug: str
 
 
+class PartnerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    name: str
+    slug: str
+    kinds: list[str]
+    city: str
+    is_live: bool
+
+
 class EnquiryIn(BaseModel):
     model_config = examples(
         {"to_store_id": "{store_id}", "subject": "Silk sarees", "body": "Rates for 50 pieces?"}
@@ -242,6 +252,11 @@ async def set_terms(
 @router.delete("/seller/variants/{variant_id}/wholesale", status_code=status.HTTP_204_NO_CONTENT)
 async def clear_terms(variant_id: UUID, context: SellerContextDep, trade: TradeDep) -> None:
     await done(trade.clear_terms(context, variant_id))
+
+
+@router.get("/seller/trade/stores/{store_id}")
+async def partner(store_id: UUID, context: SellerContextDep, trade: TradeDep) -> PartnerOut:
+    return PartnerOut.model_validate(await done(trade.partner(context, store_id)))
 
 
 @router.get("/seller/trade/stores/{store_id}/terms")

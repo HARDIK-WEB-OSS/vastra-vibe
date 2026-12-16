@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -28,6 +29,7 @@ TYPES = {
     ".woff2": "font/woff2",
 }
 LONG_CACHE = "public, max-age=604800"
+ANDROID_APP = "android/app.apk"
 
 
 class AndroidSettings(BaseSettings):
@@ -110,6 +112,18 @@ async def manifest(request: Request) -> Response:
     }
     headers = {"Cache-Control": "public, max-age=3600"}
     return Response(json.dumps(body), media_type=TYPES[".webmanifest"], headers=headers)
+
+
+@router.get("/download/android")
+async def android_app(request: Request) -> Response:
+    name = re.sub(r"[^a-z0-9]+", "-", brand_of(request).lower()).strip("-") or "app"
+    headers = {
+        "Cache-Control": "no-cache",
+        "Content-Disposition": f'attachment; filename="{name}.apk"',
+        "X-Content-Type-Options": "nosniff",
+    }
+    body = static_bytes(ANDROID_APP)
+    return Response(body, media_type="application/vnd.android.package-archive", headers=headers)
 
 
 @router.get("/offline")

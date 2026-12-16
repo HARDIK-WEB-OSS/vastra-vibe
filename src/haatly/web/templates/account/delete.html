@@ -4,7 +4,7 @@
 {% block main %}
 <div class="mx-auto max-w-md">
   {{ ui.section_title("Delete your account") }}
-  <p class="text-sm text-gray-800">This signs you out everywhere, removes your saved addresses, bag and wishlist, and replaces your email address with an anonymous one. Orders stay, without your email, for the period in the <a class="link" href="/privacy">privacy notice</a>. This cannot be undone.</p>
+  <p class="text-sm text-gray-800">This signs you out everywhere, removes your saved addresses, bag and wishlist, and replaces your email address with an anonymous one. Orders and the reviews you wrote stay, without your email, for the period in the <a class="link" href="/privacy">privacy notice</a>. This cannot be undone.</p>
   <div class="mt-4">{{ ui.error(error) }}</div>
   <form method="post" action="/account/delete" class="mt-4 space-y-4">
     {{ ui.field("password", "Your password", type="password", required=True, autocomplete="current-password") }}

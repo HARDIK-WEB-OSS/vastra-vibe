@@ -25,6 +25,7 @@ NAV = (
     ("/seller/orders", "Orders"),
     ("/seller/returns", "Returns"),
     ("/seller/members", "Members"),
+    ("/seller/reviews", "Reviews"),
     ("/seller/trade", "Trade with stores"),
     ("/seller/payouts", "Payouts"),
     ("/seller/store", "Store"),
@@ -55,6 +56,7 @@ COMMERCE_FREE = {
     "/seller/requests",
     "/seller/visits",
     "/seller/members",
+    "/seller/reviews",
     "/seller/trade",
     "/seller/store",
 }

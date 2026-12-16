@@ -58,6 +58,16 @@ BUYER_MOVES = {
 
 
 @dataclass(frozen=True)
+class Partner:
+    id: UUID
+    name: str
+    slug: str
+    kinds: tuple[str, ...]
+    city: str
+    is_live: bool
+
+
+@dataclass(frozen=True)
 class Connection:
     id: UUID
     from_store_id: UUID

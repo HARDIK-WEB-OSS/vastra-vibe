@@ -316,6 +316,11 @@ async def test_pwa_files(api: Api) -> None:
     assert "/v1" not in worker.text
     assert (await page(api, "/offline")).status_code == 200
     assert (await page(api, "/.well-known/assetlinks.json")).json() == []
+    assert 'href="/download/android"' in (await page(api, "/login")).text
+    app = await page(api, "/download/android")
+    assert app.headers["content-type"] == "application/vnd.android.package-archive"
+    assert app.headers["content-disposition"] == 'attachment; filename="vastra-vibe.apk"'
+    assert app.content.startswith(b"PK")
     for size in ("192", "512"):
         icon = await page(api, f"/static/icons/icon-{size}.png")
         assert icon.headers["content-type"] == "image/png"

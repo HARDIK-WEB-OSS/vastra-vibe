@@ -15,6 +15,7 @@ from haatly.trade.domain.model import (
     InvalidTradeError,
     Message,
     NotConnectedError,
+    Partner,
     Terms,
     TradeNotFoundError,
     TradeStateError,
@@ -34,6 +35,8 @@ class ConnectionRepository(Protocol):
     ) -> bool: ...
 
     async def store_is_live(self, store_id: UUID) -> bool: ...
+
+    async def partner(self, store_id: UUID) -> Partner | None: ...
 
 
 class EnquiryRepository(Protocol):
@@ -108,6 +111,14 @@ class Trade:
     async def connections(self, context: TenantContext) -> list[Connection]:
         async with self.uow_factory(context) as uow:
             return list(await uow.connections.of_store(own_store(context)))
+
+    async def partner(self, context: TenantContext, store_id: UUID) -> Partner:
+        own_store(context)
+        async with self.uow_factory(context) as uow:
+            found = await uow.connections.partner(store_id)
+        if found is None:
+            raise TradeNotFoundError
+        return found
 
     async def connect(self, context: TenantContext, to_store_id: UUID, note: str) -> UUID:
         mine = own_store(context)

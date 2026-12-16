@@ -2,10 +2,11 @@
 {% import "ui.html" as ui %}
 {% block title %}Maal parchis{% endblock %}
 {% macro order_card(order, incoming) %}
+{% set other_id = order.buyer_store_id if incoming else order.seller_store_id %}
 <li class="card parchi-wrap border-0 bg-transparent shadow-none">
  <div class="parchi">
   <div class="parchi-stamp">{{ ui.parchi_stamp(order.status) }}</div>
-  <p class="eyebrow">Maal parchi · {{ "from" if incoming else "to" }} {{ order.other_name }}</p>
+  <p class="eyebrow break-words pr-28">Maal parchi · {{ "from" if incoming else "to" }} <a class="link" href="/seller/trade/stores/{{ other_id }}">{{ order.other_name }}</a></p>
   <p class="ledger mt-1 text-lg font-semibold text-ink">No. {{ order.code }}</p>
   <p class="ledger text-xs text-gray-600">{{ order.created_at | when }}</p>
   <ul class="mt-1">
@@ -34,6 +35,7 @@
     {% endif %}
     {% if incoming and order.status == "accepted" %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/dispatch", "Mark dispatched", form_key, "btn-primary min-h-9") }}{% endif %}
     {% if incoming and order.status in ("accepted", "dispatched") %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/complete", "Mark completed", form_key, "btn-outline min-h-9") }}{% endif %}
+    {% if order.status == "completed" %}<a class="btn-outline" href="/seller/trade/stores/{{ other_id }}#trade-reviews">Review {{ order.other_name }}</a>{% endif %}
     {% if not incoming and order.status == "quoted" %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/accept", "Accept quote", form_key, "btn-primary min-h-9") }}{% endif %}
     {% if not incoming and order.status in ("requested", "quoted") %}{{ ui.post_button("/seller/trade/orders/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-ghost min-h-9", "Cancel this order?") }}{% endif %}
   </div>

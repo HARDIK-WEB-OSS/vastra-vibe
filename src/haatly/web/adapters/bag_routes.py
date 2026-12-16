@@ -140,7 +140,7 @@ async def pickup_from_bag(request: Request, visit: VisitDep) -> Response:
     ]
     if not lines:
         return redirect("/bag?error=invalid", htmx=wants_fragment(request))
-    body = {"lines": lines[:20], "note": form.get("note")[:500] or None}
+    body = {"lines": lines[:20], "note": form.get("note")[:500]}
     try:
         created = await visit.api.write("POST", f"/stores/{store_id}/pickups", body)
     except ApiFailure as failure:

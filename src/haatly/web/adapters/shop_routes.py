@@ -11,6 +11,7 @@ from haatly.web.adapters.bag_routes import store_cards
 from haatly.web.adapters.context import VisitDep
 from haatly.web.adapters.forms import form_of, paise_of
 from haatly.web.adapters.internal import ApiFailure
+from haatly.web.adapters.ratings import rated, review_section
 from haatly.web.adapters.render import ONE_YEAR, PIN_COOKIE, fragment, html, redirect, safe_next
 
 BROWSE_KEYS = ("q", "fabric", "size", "colour", "store", "sort", "after")
@@ -72,6 +73,7 @@ async def home(request: Request, visit: VisitDep) -> Response:
             await visit.api.maybe("/discover/stores", {"pin_code": visit.pin, "radius_km": NEAR_KM})
             or []
         )
+    nearby = await rated(visit, nearby)
     return html(request, "shop/home.html", visit.page(arrivals=arrivals["items"], nearby=nearby))
 
 
@@ -100,7 +102,7 @@ async def find_stores(request: Request, visit: VisitDep) -> Response:
         stores = await visit.api.maybe("/stores", {"kind": kind, "q": q}) or []
         by_distance = False
     context = visit.page(
-        stores=stores,
+        stores=await rated(visit, stores),
         kind=kind,
         q=q,
         radius_km=radius_km,
@@ -206,13 +208,16 @@ async def store_page(slug: str, request: Request, visit: VisitDep) -> Response:
     store = await visit.api.maybe(f"/store-by-slug/{slug}")
     if store is None:
         return html(request, "errors/404.html", visit.page(), status=404)
+    [store] = await rated(visit, [store])
     items = await store_cards(visit, store, "")
     membership = None
     if visit.signed_in:
         mine = await visit.api.every_or_none("/me/memberships")
         membership = next((m for m in mine if m["store_id"] == store["id"]), None)
     photos = await visit.api.maybe(f"/stores/{store['id']}/photos") or []
-    context = visit.page(store=store, items=items, membership=membership, photos=photos)
+    member = membership is not None and membership["status"] == "active"
+    section = await review_section(request, visit, store, member)
+    context = visit.page(store=store, items=items, membership=membership, photos=photos, **section)
     return html(request, "shop/store.html", context)
 
 

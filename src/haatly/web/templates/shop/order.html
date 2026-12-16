@@ -51,6 +51,7 @@
       <p class="mt-1 text-gray-700">{{ returned.reason }}</p>
     </section>
     {% endif %}
+    {% if store and order.status in ("delivered", "return_requested", "completed") %}<a href="/s/{{ store.slug }}/review" class="btn-accent w-full">Review {{ store.name }}</a>{% endif %}
     {% if order.status == "pending_payment" %}
     <a href="/pay?order={{ order.id }}" class="btn-primary w-full">Pay now</a>
     {{ ui.post_button("/orders/" ~ order.id ~ "/cancel", "Cancel order", form_key, "btn-outline w-full", "Cancel this order?") }}

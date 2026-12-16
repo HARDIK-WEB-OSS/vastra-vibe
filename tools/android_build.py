@@ -30,7 +30,7 @@ CHUNK = 1024 * 1024
 ATTEMPTS = 20
 SDK_URL = "https://dl.google.com/android/repository/commandlinetools-win-16111833_latest.zip"
 SDK_SHA1 = "57d04f2d75eb8e8fffc5000a987e5de4b5a63e9d"
-SDK_PACKAGES = ("build-tools;36.1.0", "platforms;android-36", "platform-tools")
+SDK_PACKAGES = ("build-tools/36.1.0", "platforms/android-36", "platform-tools")
 
 
 def fetch_part(url: str, part: Path) -> bool:
@@ -91,7 +91,7 @@ def install_sdk(jdk: Path) -> Path:
         SDK_DIR.mkdir(parents=True, exist_ok=True)
         shutil.move(str(unpacked), str(SDK_DIR / "tools"))
         shutil.rmtree(TOOLS / "sdk-unpack", ignore_errors=True)
-    if all((SDK_DIR / name.replace(";", "/")).exists() for name in SDK_PACKAGES):
+    if all((SDK_DIR / name).exists() for name in SDK_PACKAGES):
         return SDK_DIR
     env = os.environ | {"JAVA_HOME": str(jdk)}
     accept = "y\n" * 30
@@ -221,6 +221,7 @@ def build(jdk: Path, keystore: dict[str, str]) -> None:
     env = os.environ | {
         "JAVA_HOME": str(jdk),
         "ANDROID_HOME": str(SDK_DIR),
+        "PATH": f"{jdk / 'bin'}{os.pathsep}{os.environ['PATH']}",
         "BUBBLEWRAP_KEYSTORE_PASSWORD": keystore["store_password"],
         "BUBBLEWRAP_KEY_PASSWORD": keystore["key_password"],
     }

@@ -61,7 +61,7 @@ async def test_stores_are_found_by_pin_in_distance_order(api: Api, seeder: Seede
     nearby = await api.call("GET", "/v1/discover/stores?pin_code=560001&radius_km=10")
     assert names(nearby) == [world.near.name, world.koramangala.name]
     first = nearby.json()[0]
-    assert set(first) == {"id", "name", "slug", "distance_km"}
+    assert set(first) == {"id", "name", "slug", "distance_km", "kinds", "city"}
     assert first["distance_km"] == 0.8
     wider = await api.call("GET", "/v1/discover/stores?pin_code=560001&radius_km=25")
     assert names(wider) == [world.near.name, world.koramangala.name, world.whitefield.name]

@@ -294,6 +294,17 @@ protected_modules = ["haatly.trade.domain", "haatly.trade.app", "haatly.trade.ad
 allowed_importers = ["haatly.trade"]
 
 [[tool.importlinter.contracts]]
+name = "reviews layers"
+type = "layers"
+layers = ["haatly.reviews.public", "haatly.reviews.adapters", "haatly.reviews.app", "haatly.reviews.domain"]
+
+[[tool.importlinter.contracts]]
+name = "reviews internals are reachable only through reviews.public"
+type = "protected"
+protected_modules = ["haatly.reviews.domain", "haatly.reviews.app", "haatly.reviews.adapters"]
+allowed_importers = ["haatly.reviews"]
+
+[[tool.importlinter.contracts]]
 name = "web layers"
 type = "layers"
 layers = ["haatly.web.public", "haatly.web.adapters"]
@@ -309,7 +320,7 @@ layers = [
     "haatly.payouts",
     "haatly.payments",
     "haatly.ordering",
-    "haatly.discovery | haatly.inventory | haatly.shopping | haatly.engagement | haatly.notifications | haatly.trade",
+    "haatly.discovery | haatly.inventory | haatly.shopping | haatly.engagement | haatly.notifications | haatly.trade | haatly.reviews",
     "haatly.catalog",
     "haatly.membership",
     "haatly.stores",
@@ -338,6 +349,7 @@ forbidden_modules = [
     "haatly.engagement.public",
     "haatly.notifications.public",
     "haatly.trade.public",
+    "haatly.reviews.public",
 ]
 
 [[tool.importlinter.contracts]]

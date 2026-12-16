@@ -4,7 +4,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import StrEnum
-from typing import Any
+from types import NoneType
+from typing import Any, get_args
 from urllib.parse import quote, urlencode
 from uuid import UUID, uuid4
 
@@ -112,9 +113,12 @@ ENGAGED_IDS = (
     "connection_id",
     "enquiry_id",
     "bulk_order_id",
+    "review_id",
 )
 PLANTED_IDS = ("request_id", "visit_id", "pickup_id", "notification_id")
 PLANTED_MARKERS = tuple(f"{{{name}}}" for name in PLANTED_IDS)
+TRADE_REVIEW_MARKER = "/seller/trade/stores/{store_id}/review"
+CONSUMERS = ("other_member", "plain_buyer", "anonymous")
 TRADE_FORM_ORDER = "POST /seller/trade/stores/{store_id}/order"
 WEB_FORMS: dict[str, dict[str, str]] = {
     "POST /login": {"email": "{email}", "password": "{password}"},
@@ -200,9 +204,17 @@ WEB_FORMS: dict[str, dict[str, str]] = {
         "min_quantity": "10",
     },
     "POST /seller/store/photos/{image_id}/delete": {},
+    "POST /s/{slug}/review": {"rating": "4", "text": "Honest weaver"},
+    "POST /s/{slug}/review/delete": {},
+    "POST /reviews/{review_id}/report": {"reason": "Not about the store"},
+    "POST /seller/reviews/{review_id}/reply": {"text": "Thank you"},
+    "POST /admin/reviews/{review_id}/{action}": {},
+    "POST /seller/trade/stores/{store_id}/review": {"rating": "5", "text": "Paid on time"},
+    "POST /seller/trade/stores/{store_id}/review/delete": {},
 }
 ROUTE_PATH_VALUES: dict[str, dict[str, str]] = {
     "POST /admin/stores/{store_id}/{action}": {"action": "fee"},
+    "POST /admin/reviews/{review_id}/{action}": {"action": "hide"},
     "POST /seller/orders/{order_id}/{action}": {"action": "ship", "order_id": "paid"},
     "POST /seller/returns/{return_id}/{action}": {"action": "approve"},
     "POST /seller/members/{membership_id}/{action}": {"action": "approve"},
@@ -356,6 +368,8 @@ class World:
         default_factory=lambda: {name: str(uuid4()) for name in ENGAGED_IDS}
     )
     planted: str = field(default_factory=lambda: unique("planted secret"))
+    review_text: str = field(default_factory=lambda: unique("planted review"))
+    trade_text: str = field(default_factory=lambda: unique("planted trade review"))
 
     @property
     def actors(self) -> dict[str, Actor]:
@@ -402,6 +416,7 @@ class World:
             "radius_km": "50",
             "variant": str(self.victim.shop.members_only.variant.id),
             "product": str(self.victim.shop.members_only.product.id),
+            "store_id": str(self.victim.store.id),
             "email": str(self.victim.member.email),
         }
 
@@ -431,7 +446,7 @@ class World:
         found |= victim.shop.members_only.secrets | victim.shop.draft.secrets
         if self.orders is not None:
             found |= self.orders.secrets
-        found.add(self.planted)
+        found |= {self.planted, self.review_text, self.engaged["review_id"]}
         found |= {self.engaged[name] for name in PLANTED_IDS}
         if self.state != "live":
             store = victim.store
@@ -555,7 +570,9 @@ def body_for(case: RouteCase, actor: Actor, world: World, mode: Mode) -> Any:
     body_field = case.route.body_field if isinstance(case.route, APIRoute) else None
     if body_field is None:
         return None
-    model = body_field.field_info.annotation
+    annotation = body_field.field_info.annotation
+    options = [option for option in get_args(annotation) if option is not NoneType]
+    model = options[0] if len(options) == 1 else annotation
     if not (isinstance(model, type) and issubclass(model, BaseModel)):
         raise SuiteSetupError(f"{case.name}: request body is not a pydantic model")
     extra = model.model_config.get("json_schema_extra")
@@ -653,6 +670,17 @@ TENANT_QUERIES = {
         "WHERE :store IN (from_store_id, to_store_id)"
     ),
 }
+REVIEW_QUERIES = {
+    "store_reviews": "SELECT * FROM reviews.store_reviews WHERE store_id = :store",
+    "review_reports": (
+        "SELECT flag.* FROM reviews.review_reports AS flag "
+        "JOIN reviews.store_reviews AS entry ON entry.id = flag.review_id "
+        "WHERE entry.store_id = :store"
+    ),
+    "trade_reviews": (
+        "SELECT * FROM reviews.trade_reviews WHERE :store IN (from_store_id, to_store_id)"
+    ),
+}
 FROM_OUTSIDE = {"trade_connections", "trade_enquiries"}
 ALERTS = "notifications"
 
@@ -671,7 +699,7 @@ async def snapshot(engine: AsyncEngine, world: World) -> Snapshot:
     rows: dict[str, dict[object, tuple[Any, ...]]] = {}
     async with engine.begin() as connection:
         await connection.execute(text("SELECT set_config('app.role', 'system', true)"))
-        for name, sql in TENANT_QUERIES.items():
+        for name, sql in (TENANT_QUERIES | REVIEW_QUERIES).items():
             result = await connection.execute(text(sql), params)
             rows[name] = {row[0]: tuple(row) for row in result}
     return Snapshot(rows)
@@ -740,6 +768,7 @@ class LeakSuite:
     states: Mapping[str, VictimSetup] = field(default_factory=lambda: VICTIM_STATES)
     secrets_of: Callable[[World], set[str]] = all_secrets
     control_actors: tuple[str, ...] = CONTROL_ACTORS
+    critic_id: UUID | None = None
 
     async def email_token(self, actor: Actor, purpose: TokenPurpose) -> str:
         recovery = self.api.app.state.recovery
@@ -781,6 +810,8 @@ class LeakSuite:
         found = [
             f"{where}: exposes {secret!r}" for secret in self.secrets_of(world) if secret in shown
         ]
+        if name in CONSUMERS and world.trade_text in shown:
+            found.append(f"{where}: exposes a trade review to a consumer")
         found += [f"{where}: {problem}" for problem in changes(actor, before, after)]
         if response.status_code >= 500:
             found.append(f"{where}: server error {response.status_code}")
@@ -926,6 +957,54 @@ class LeakSuite:
             "INSERT INTO notifications.notifications (id, user_id, kind, title, link) VALUES "
             "(:notification_id, :member, 'leak.suite', :secret, '/account')",
         )
+        await self.as_system(statements, values)
+
+    async def trade_critic(self) -> UUID:
+        if self.critic_id is None:
+            owner = await self.seeder.user("critic")
+            store = await self.seeder.store(owner, StoreStatus.ACTIVE, published=True)
+            self.critic_id = store.id
+        return self.critic_id
+
+    async def plant_reviews(self, world: World) -> None:
+        price = world.victim.shop.members_only.variant.price_paise
+        values = {
+            "review_id": UUID(world.engaged["review_id"]),
+            "store": world.victim.store.id,
+            "member": world.victim.member.user_id,
+            "critic": await self.trade_critic(),
+            "body": f"{world.review_text} paid {price}",
+            "trade": world.trade_text,
+            "now": SystemClock().now(),
+        }
+        statements = (
+            "INSERT INTO engagement.pickup_orders (id, store_id, user_id, status, total_paise, "
+            "note, created_at, updated_at) VALUES "
+            "(gen_random_uuid(), :store, :member, 'collected', 100, '', :now, :now)",
+            "INSERT INTO reviews.store_reviews (id, store_id, user_id, rating, body, verified_by, "
+            "created_at, updated_at) VALUES "
+            "(:review_id, :store, :member, 2, :body, 'pickup', :now, :now)",
+            "INSERT INTO reviews.trade_reviews (id, from_store_id, to_store_id, rating, body, "
+            "created_at, updated_at) VALUES "
+            "(gen_random_uuid(), :critic, :store, 3, :trade, :now, :now)",
+        )
+        await self.as_system(statements, values)
+
+    async def finish_a_deal(self, world: World) -> None:
+        values = {"buyer": world.foreign.store.id, "seller": world.victim.store.id}
+        deal = (
+            "INSERT INTO trade.bulk_orders (id, buyer_store_id, seller_store_id, status, "
+            "total_paise, created_at, updated_at) VALUES "
+            "(gen_random_uuid(), :buyer, :seller, 'completed', 100, now(), now())"
+        )
+        written = (
+            "INSERT INTO reviews.trade_reviews (id, from_store_id, to_store_id, rating, body, "
+            "created_at, updated_at) VALUES "
+            "(gen_random_uuid(), :buyer, :seller, 3, 'Fine', now(), now())"
+        )
+        await self.as_system((deal, written), values)
+
+    async def as_system(self, statements: Iterable[str], values: dict[str, Any]) -> None:
         async with self.engine.begin() as connection:
             await connection.execute(text("SELECT set_config('app.role', 'system', true)"))
             for statement in statements:
@@ -975,6 +1054,7 @@ class LeakSuite:
             await self.second_image(world)
         if "{job_id}" in case.path:
             await self.bury_a_job(world)
+        await self.plant_reviews(world)
         if any(marker in case.path for marker in PLANTED_MARKERS):
             await self.plant_engagement(world)
 
@@ -988,6 +1068,8 @@ class LeakSuite:
                 for name in FOREIGN_ACTORS:
                     result.leaks += await self.probe(case, name, world)
                     result.probes += 1
+                if TRADE_REVIEW_MARKER in case.path:
+                    await self.finish_a_deal(world)
                 covered = await self.control(case, world, result) or covered
             if not covered:
                 result.uncovered.append(case.name)

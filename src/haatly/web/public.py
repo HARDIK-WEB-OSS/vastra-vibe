@@ -10,6 +10,7 @@ from haatly.web.adapters import (
     dev_routes,
     engagement_routes,
     pwa_routes,
+    review_routes,
     seller_routes,
     shop_routes,
     trade_routes,
@@ -28,6 +29,7 @@ CORE_PAGES = (
     seller_routes.router,
     engagement_routes.router,
     trade_routes.router,
+    review_routes.router,
     admin_routes.router,
 )
 COMMERCE_PAGES = (shop_routes.commerce, seller_routes.commerce, admin_routes.commerce)

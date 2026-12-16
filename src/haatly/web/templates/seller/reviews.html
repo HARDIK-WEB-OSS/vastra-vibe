@@ -1,0 +1,36 @@
+{% extends "seller/layout.html" %}
+{% import "ui.html" as ui %}
+{% import "reviews.html" as rv %}
+{% block title %}Reviews{% endblock %}
+{% block panel %}
+{{ ui.section_title("Reviews", "What customers wrote after a pickup, visit or order. You can post one public reply to each.") }}
+{{ ui.error(error) }}
+{% if rating and rating.count %}<p class="ledger mb-4 text-lg">{{ "%.1f" | format(rating.average) }} of 5 · {{ rating.count }} {{ "review" if rating.count == 1 else "reviews" }}</p>{% endif %}
+{{ rv.filters("/seller/reviews", chosen) }}
+{% if page["items"] %}
+<ol class="card mt-5 divide-y divide-rule">
+  {% for review in page["items"] %}
+  <li class="khata-entry">
+    {{ rv.heading(review, "Customer", rv.VERIFIED[review.verified]) }}
+    {{ rv.reply_of(review, store.name) }}
+    {% if review.hidden %}
+    <p class="mt-3 text-sm"><span class="stamp stamp-muted">Hidden</span> <span class="ml-2 text-gray-700">An administrator hid this review. Customers do not see it.</span></p>
+    {% else %}
+    <details class="mt-3 text-sm">
+      <summary class="inline-flex min-h-9 cursor-pointer items-center font-semibold text-brand-700">{{ "Edit your reply" if review.reply else "Reply" }}</summary>
+      <form method="post" action="/seller/reviews/{{ review.id }}/reply" class="mt-2 space-y-2">
+        <label class="label" for="reply-{{ review.id }}">Public reply</label>
+        <textarea id="reply-{{ review.id }}" name="text" rows="3" maxlength="1000" required class="field">{{ review.reply or "" }}</textarea>
+        <button class="btn-primary">Post reply</button>
+      </form>
+    </details>
+    {{ rv.report_form(review, "/seller/reviews", True) }}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<div class="mt-6">{{ ui.empty("No reviews here", "Customers can review you after a collected pickup, a visit or a delivered order.") }}</div>
+{% endif %}
+{{ rv.pager(request, page) }}
+{% endblock %}

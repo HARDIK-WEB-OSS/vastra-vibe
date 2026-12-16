@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "ui.html" as ui %}
+{% import "reviews.html" as rv %}
+{% block title %}Your reviews{% endblock %}
+{% block main %}
+{{ ui.section_title("Your reviews", "Reviews you wrote about stores. Your name and email are never shown.") }}
+{% if page["items"] %}
+<ol class="card divide-y divide-rule">
+  {% for item in page["items"] %}
+  <li class="khata-entry">
+    <p class="display mb-2 text-2xl">{% if item.store_slug %}<a class="hover:text-brand-700" href="/s/{{ item.store_slug }}#reviews">{{ item.store_name }}</a>{% else %}A store that is closed now{% endif %}</p>
+    {{ rv.heading(item.review, "You", rv.VERIFIED[item.review.verified]) }}
+    {{ rv.reply_of(item.review, item.store_name or "The store") }}
+    {% if item.review.hidden %}
+    <p class="mt-3 text-sm"><span class="stamp stamp-muted">Hidden</span> <span class="ml-2 text-gray-700">An administrator hid this review after a report.</span></p>
+    {% elif item.store_slug %}
+    <div class="mt-3 flex flex-wrap gap-2">
+      <a class="btn-outline" href="/s/{{ item.store_slug }}/review">Edit</a>
+      {{ ui.post_button("/s/" ~ item.store_slug ~ "/review/delete", "Delete", form_key, "btn-ghost", "Delete your review?") }}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{{ rv.pager(request, page) }}
+{% else %}
+{{ ui.empty("No reviews yet", "After a pickup, visit or order you can review the store.", "/account/pickups", "Your pickup orders") }}
+{% endif %}
+{% endblock %}

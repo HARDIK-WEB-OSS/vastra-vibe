@@ -1,0 +1,77 @@
+{% import "ui.html" as ui %}
+{% set VERIFIED = {"pickup": "picked up", "visit": "visited", "order": "ordered"} %}
+
+{% macro star(on) %}
+<svg class="star {{ 'star-on' if on else 'star-off' }}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>
+{% endmacro %}
+
+{% macro stars(rating) %}
+<span class="stars" role="img" aria-label="{{ rating }} out of 5 stars">{% for n in range(1, 6) %}{{ star(n <= rating) }}{% endfor %}</span>
+{% endmacro %}
+
+{% macro summary(rating) %}
+{% if rating and rating.count %}
+<span class="ledger inline-flex items-center gap-1.5"><span class="sr-only">Rated</span><span aria-hidden="true">★</span>{{ "%.1f" | format(rating.average) }}<span class="sr-only"> out of 5 from</span><span class="opacity-80">({{ rating.count }}<span class="sr-only"> {{ "review" if rating.count == 1 else "reviews" }}</span>)</span></span>
+{% endif %}
+{% endmacro %}
+
+{% macro filters(base, chosen, anchor="") %}
+<nav class="flex flex-wrap gap-2" aria-label="Filter by rating">
+  <a href="{{ base }}{{ anchor }}" class="{{ 'chip' if chosen else 'chip-on' }}"{% if not chosen %} aria-current="true"{% endif %}>All</a>
+  {% for n in range(5, 0, -1) %}<a href="{{ base }}?rating={{ n }}{{ anchor }}" class="{{ 'chip-on' if chosen == n else 'chip' }} ledger" aria-label="{{ n }} {{ 'star' if n == 1 else 'stars' }}"{% if chosen == n %} aria-current="true"{% endif %}>{{ n }} ★</a>{% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro pager(request, page, anchor="") %}
+{% if page.next or request.query_params.get("after") %}
+<div class="mt-5 flex flex-wrap gap-3">
+  {% if request.query_params.get("after") %}<a class="btn-outline" href="{{ with_query(request, after=None) }}{{ anchor }}">Newest entries</a>{% endif %}
+  {% if page.next %}<a class="btn-outline" href="{{ with_query(request, after=page.next) }}{{ anchor }}">Older entries</a>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro rating_input(selected) %}
+<fieldset>
+  <legend class="label">Your rating</legend>
+  <div class="flex flex-wrap gap-2">
+    {% for n in range(1, 6) %}
+    <label class="chip ledger has-checked:border-ink has-checked:bg-ink has-checked:text-sheet has-focus-visible:outline-2"><input type="radio" name="rating" value="{{ n }}" class="sr-only" required{% if n == selected %} checked{% endif %}><span>{{ n }} ★</span><span class="sr-only"> out of 5</span></label>
+    {% endfor %}
+  </div>
+</fieldset>
+{% endmacro %}
+
+{% macro reply_of(review, store_name) %}
+{% if review.reply %}
+<div class="counter-entry">
+  <p class="eyebrow">{{ store_name }} replied · {{ review.replied_at | day }}</p>
+  <p class="mt-1 whitespace-pre-line break-words text-sm">{{ review.reply }}</p>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro heading(review, who, badge) %}
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+  {{ stars(review.rating) }}
+  <span class="ledger text-sm font-semibold">{{ review.rating }}/5</span>
+  <span class="stamp stamp-leaf">Verified: {{ badge }}</span>
+</div>
+<p class="ledger mt-2 text-xs text-gray-600">{{ review.created_at | day }} · {{ who }}{% if review.edited %} · edited{% endif %}</p>
+<p class="mt-2 whitespace-pre-line break-words text-[15px] leading-relaxed">{{ review.text }}</p>
+{% endmacro %}
+
+{% macro report_form(review, next, signed_in) %}
+{% if signed_in %}
+<details class="mt-3 text-sm">
+  <summary class="inline-flex min-h-9 cursor-pointer items-center text-gray-700 underline underline-offset-2">Report</summary>
+  <form method="post" action="/reviews/{{ review.id }}/report" class="mt-2 flex flex-wrap items-end gap-2">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="min-w-48 flex-1"><label class="label" for="why-{{ review.id }}">What is wrong with it?</label><input id="why-{{ review.id }}" name="reason" required maxlength="300" class="field py-2"></div>
+    <button class="btn-outline">Send report</button>
+  </form>
+</details>
+{% else %}
+<p class="mt-3 text-sm"><a class="inline-flex min-h-9 items-center text-gray-700 underline underline-offset-2" href="/login?next={{ next | urlquote }}">Report</a></p>
+{% endif %}
+{% endmacro %}

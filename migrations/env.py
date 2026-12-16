@@ -16,6 +16,7 @@ from haatly.payments.public import payments_metadata
 from haatly.payouts.public import payouts_metadata
 from haatly.platform.public import DbRole, Settings, create_engine, database_url, platform_metadata
 from haatly.reconciliation.public import reconciliation_metadata
+from haatly.reviews.public import reviews_metadata
 from haatly.shopping.public import shopping_metadata
 from haatly.stores.public import stores_metadata
 from haatly.trade.public import trade_metadata
@@ -37,6 +38,7 @@ MODULE_METADATA: tuple[MetaData, ...] = (
     notifications_metadata,
     engagement_metadata,
     trade_metadata,
+    reviews_metadata,
 )
 MANAGED_SCHEMAS = frozenset(metadata.schema for metadata in MODULE_METADATA)
 VERSION_TABLE_SCHEMA = "public"
