@@ -2,7 +2,7 @@ import re
 import secrets
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from types import NoneType
 from typing import Any, get_args
@@ -72,6 +72,7 @@ PRICE_SCAN_STATES = {
 }
 VICTIM_PIN = ("560001", 12.9716, 77.5946)
 OTHER_PIN = ("560002", 12.9750, 77.6000)
+INDIA = timezone(timedelta(hours=5, minutes=30))
 PLACEHOLDER = re.compile(r"^\{(\w+)\}$")
 INNER_PLACEHOLDER = re.compile(r"\{(\w+)\}")
 STOCKED_UNITS = 10
@@ -80,7 +81,10 @@ WEBHOOK_ROUTE = f"POST /v1{WEBHOOK_PATH}"
 UPLOAD_BYTES = picture(400, 400, "PNG")
 ORDER_ROUTE_MARKERS = ("{order_id}", "/orders", "/checkout", "{return_id}")
 STATIC_FILE = "app.js"
-UPLOAD_ROUTE = "POST /v1/seller/products/{product_id}/images"
+UPLOAD_ROUTES = {
+    "POST /v1/seller/products/{product_id}/images",
+    "POST /v1/seller/store/photos",
+}
 TOKEN_ROUTES = {
     "POST /v1/auth/verify": TokenPurpose.VERIFY,
     "POST /v1/auth/password-reset/confirm": TokenPurpose.RESET,
@@ -115,11 +119,23 @@ ENGAGED_IDS = (
     "bulk_order_id",
     "review_id",
 )
-PLANTED_IDS = ("request_id", "visit_id", "pickup_id", "notification_id")
+PLANTED_IDS = tuple(name for name in ENGAGED_IDS if name != "review_id")
 PLANTED_MARKERS = tuple(f"{{{name}}}" for name in PLANTED_IDS)
 TRADE_REVIEW_MARKER = "/seller/trade/stores/{store_id}/review"
 CONSUMERS = ("other_member", "plain_buyer", "anonymous")
 TRADE_FORM_ORDER = "POST /seller/trade/stores/{store_id}/order"
+BULK_ROUTES = (TRADE_FORM_ORDER, "POST /v1/seller/trade/orders")
+CONNECT_ROUTES = (
+    "POST /seller/trade/stores/{store_id}/connect",
+    "POST /v1/seller/trade/connections",
+)
+STARTING_STATUS = {
+    "{visit_id}/accept": "rescheduled",
+    "{pickup_id}/ready": "accepted",
+    "{pickup_id}/collected": "ready",
+    "{bulk_order_id}/dispatch": "accepted",
+    "{bulk_order_id}/complete": "dispatched",
+}
 WEB_FORMS: dict[str, dict[str, str]] = {
     "POST /login": {"email": "{email}", "password": "{password}"},
     "POST /logout": {},
@@ -170,7 +186,7 @@ WEB_FORMS: dict[str, dict[str, str]] = {
     "POST /orders/{order_id}/cancel": {"form_key": "{form_key}"},
     "POST /orders/{order_id}/return": {"reason": "Colour differs", "form_key": "{form_key}"},
     "POST /s/{slug}/request": {"what": "Red silk saree", "quantity": "1"},
-    "POST /s/{slug}/visit": {"day": "2030-01-15", "slot": "11:00", "party_size": "2"},
+    "POST /s/{slug}/visit": {"day": "{soon_day}", "slot": "11:00", "party_size": "2"},
     "POST /p/{product_id}/pickup": {"variant_id": "{variant_id}", "quantity": "1"},
     "POST /account/requests/{request_id}/withdraw": {},
     "POST /account/visits/{visit_id}/cancel": {},
@@ -180,7 +196,7 @@ WEB_FORMS: dict[str, dict[str, str]] = {
     "POST /seller/requests/{request_id}/close": {},
     "POST /seller/visits/{visit_id}/confirm": {"reply": "See you"},
     "POST /seller/visits/{visit_id}/decline": {"reply": "Closed"},
-    "POST /seller/visits/{visit_id}/suggest": {"day": "2030-01-16", "slot": "12:00"},
+    "POST /seller/visits/{visit_id}/suggest": {"day": "{soon_day}", "slot": "12:00"},
     "POST /seller/pickups/{pickup_id}/accept": {"reply": "Ready soon"},
     "POST /seller/pickups/{pickup_id}/ready": {},
     "POST /seller/pickups/{pickup_id}/collected": {},
@@ -517,6 +533,22 @@ async def build_world(seeder: Seeder, state: str, setup: VictimSetup) -> World:
     )
 
 
+def soon() -> datetime:
+    day = datetime.now(INDIA) + timedelta(days=3)
+    return day.replace(hour=11, minute=0, second=0, microsecond=0)
+
+
+def starting_status(path: str, marker: str, usual: str) -> str:
+    return next(
+        (
+            status
+            for end, status in STARTING_STATUS.items()
+            if path.endswith(end) and end.startswith(marker)
+        ),
+        usual,
+    )
+
+
 def placeholder_value(name: str, actor: Actor, world: World, mode: Mode) -> Any:
     invite = world.victim.invite if mode is Mode.CONTROL else world.foreign.invite
     values = {
@@ -533,6 +565,8 @@ def placeholder_value(name: str, actor: Actor, world: World, mode: Mode) -> Any:
         "image_id": str(world.victim.shop.members_only.image.id),
         "product_id": str(world.victim.shop.members_only.product.id),
         "form_key": secrets.token_hex(8),
+        "soon": soon().isoformat(),
+        "soon_day": soon().date().isoformat(),
     }
     if name not in values:
         raise SuiteSetupError(f"unknown example placeholder {{{name}}}")
@@ -589,6 +623,8 @@ def path_for(case: RouteCase, world: World) -> str:
     if world.orders is not None:
         values["order_id"] = world.orders.for_path(case.path)
         values["return_id"] = world.orders.return_for(case.path)
+    if case.path.endswith("{membership_id}/term"):
+        values["membership_id"] = str(world.victim.member_membership.id)
     for param, wanted in ROUTE_PATH_VALUES.get(case.name, {}).items():
         if param != "order_id":
             values[param] = wanted
@@ -787,7 +823,7 @@ class LeakSuite:
         query = query_for(case, world)
         url = f"{path}?{urlencode(query)}" if query else path
         headers = None if case.method == "GET" else {IDEMPOTENCY_HEADER: secrets.token_hex(8)}
-        if case.name == UPLOAD_ROUTE:
+        if case.name in UPLOAD_ROUTES:
             upload = {"Content-Type": "image/png"} | (headers or {})
             return await self.api.call(
                 case.method, url, token=actor.token, headers=upload, content=UPLOAD_BYTES
@@ -933,7 +969,7 @@ class LeakSuite:
                 {"id": UUID(world.dead_job_id), "now": now},
             )
 
-    async def plant_engagement(self, world: World) -> None:
+    async def plant_engagement(self, world: World, path: str) -> None:
         now = SystemClock().now()
         ids = {name: UUID(world.engaged[name]) for name in PLANTED_IDS}
         values = {
@@ -943,19 +979,35 @@ class LeakSuite:
             "secret": world.planted,
             "later": now + timedelta(days=3),
             "now": now,
+            "critic": await self.trade_critic(),
+            "visit_status": starting_status(path, "{visit_id}", "requested"),
+            "pickup_status": starting_status(path, "{pickup_id}", "placed"),
+            "bulk_status": starting_status(path, "{bulk_order_id}", "requested"),
         }
+        buying = path.endswith("/cancel")
+        sides = ":store, :critic" if buying else ":critic, :store"
         statements = (
             "INSERT INTO engagement.product_requests (id, store_id, user_id, what, quantity, "
             "status, created_at, updated_at) VALUES "
             "(:request_id, :store, :member, :secret, 1, 'open', :now, :now)",
             "INSERT INTO engagement.visits (id, store_id, user_id, starts_at, party_size, note, "
             "status, created_at, updated_at) VALUES "
-            "(:visit_id, :store, :member, :later, 2, :secret, 'requested', :now, :now)",
+            "(:visit_id, :store, :member, :later, 2, :secret, :visit_status, :now, :now)",
             "INSERT INTO engagement.pickup_orders (id, store_id, user_id, status, total_paise, "
             "note, created_at, updated_at) VALUES "
-            "(:pickup_id, :store, :member, 'placed', 100, :secret, :now, :now)",
+            "(:pickup_id, :store, :member, :pickup_status, 100, :secret, :now, :now)",
             "INSERT INTO notifications.notifications (id, user_id, kind, title, link) VALUES "
             "(:notification_id, :member, 'leak.suite', :secret, '/account')",
+            "INSERT INTO trade.connections (id, from_store_id, to_store_id, status, note, "
+            "created_at, updated_at) VALUES "
+            "(:connection_id, :critic, :store, 'pending', :secret, :now, :now)",
+            "INSERT INTO trade.enquiries (id, from_store_id, to_store_id, subject, created_at, "
+            "updated_at) VALUES (:enquiry_id, :critic, :store, :secret, :now, :now)",
+            "INSERT INTO trade.enquiry_messages (id, enquiry_id, store_id, body, created_at) "
+            "VALUES (gen_random_uuid(), :enquiry_id, :critic, :secret, :now)",
+            "INSERT INTO trade.bulk_orders (id, buyer_store_id, seller_store_id, status, "  # noqa: S608
+            "total_paise, note, created_at, updated_at) VALUES "
+            f"(:bulk_order_id, {sides}, :bulk_status, 100, :secret, :now, :now)",
         )
         await self.as_system(statements, values)
 
@@ -1003,6 +1055,35 @@ class LeakSuite:
             "(gen_random_uuid(), :buyer, :seller, 3, 'Fine', now(), now())"
         )
         await self.as_system((deal, written), values)
+
+    async def meet(self, case: RouteCase, world: World) -> None:
+        listed = world.victim.shop.members_only
+        values = {
+            "foreign": world.foreign.store.id,
+            "victim": world.victim.store.id,
+            "variant": listed.variant.id,
+            "product": listed.product.id,
+        }
+        parted = "DELETE FROM trade.connections WHERE from_store_id = :foreign"
+        linked = (
+            "INSERT INTO trade.connections (id, from_store_id, to_store_id, status, created_at, "
+            "updated_at) VALUES "
+            "(gen_random_uuid(), :foreign, :victim, 'accepted', now(), now())"
+        )
+        offered = (
+            "INSERT INTO trade.wholesale_terms (variant_id, store_id, product_id, title, label, "
+            "price_paise, min_quantity, updated_at) VALUES "
+            "(:variant, :victim, :product, 'Saree', 'Red', 1800, 1, now())"
+        )
+        await self.as_system(
+            (parted, linked, offered) if case.name in BULK_ROUTES else (parted,), values
+        )
+
+    async def prepare_control(self, case: RouteCase, world: World) -> None:
+        if TRADE_REVIEW_MARKER in case.path:
+            await self.finish_a_deal(world)
+        elif case.name in BULK_ROUTES or case.name in CONNECT_ROUTES:
+            await self.meet(case, world)
 
     async def as_system(self, statements: Iterable[str], values: dict[str, Any]) -> None:
         async with self.engine.begin() as connection:
@@ -1056,7 +1137,7 @@ class LeakSuite:
             await self.bury_a_job(world)
         await self.plant_reviews(world)
         if any(marker in case.path for marker in PLANTED_MARKERS):
-            await self.plant_engagement(world)
+            await self.plant_engagement(world, case.path)
 
     async def run(self, cases: Iterable[RouteCase]) -> SuiteResult:
         result = SuiteResult(list(cases), len(self.states))
@@ -1068,8 +1149,7 @@ class LeakSuite:
                 for name in FOREIGN_ACTORS:
                     result.leaks += await self.probe(case, name, world)
                     result.probes += 1
-                if TRADE_REVIEW_MARKER in case.path:
-                    await self.finish_a_deal(world)
+                await self.prepare_control(case, world)
                 covered = await self.control(case, world, result) or covered
             if not covered:
                 result.uncovered.append(case.name)

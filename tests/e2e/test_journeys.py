@@ -102,6 +102,7 @@ def test_browse_filter_buy_cancel_and_refund(
     expect(page.get_by_text("Block print kurta")).to_have_count(0)
     shot(page, "listing")
     page.locator(f"a[href='/p/{world['saree'].id}']").first.click()
+    page.get_by_role("link", name="Open full page").click()
     page.wait_for_url(f"**/p/{world['saree'].id}")
     expect(page.get_by_text("Members bridal lehenga")).to_have_count(0)
     shot(page, "product")
@@ -277,4 +278,4 @@ def test_registration_and_email_confirmation(page: Page, site: LiveSite) -> None
     expect(page.get_by_text("Check your email")).to_be_visible()
     page.goto(site.last_link(email, "/account/verify"))
     page.get_by_role("button", name="Confirm my email").click()
-    expect(page.get_by_text("Your email is confirmed.")).to_be_visible()
+    expect(page.get_by_text("Your email is confirmed")).to_be_visible()

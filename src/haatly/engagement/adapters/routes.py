@@ -106,9 +106,7 @@ class AnswerIn(BaseModel):
 
 
 class VisitIn(BaseModel):
-    model_config = examples(
-        {"starts_at": "2030-01-15T11:00:00+05:30", "party_size": 2, "note": "Bridal sarees"}
-    )
+    model_config = examples({"starts_at": "{soon}", "party_size": 2, "note": "Bridal sarees"})
     starts_at: AwareDatetime
     party_size: Annotated[int, Field(ge=1, le=20)] = 1
     note: Note = ""
@@ -128,7 +126,7 @@ class VisitOut(BaseModel):
 
 
 class VisitAnswerIn(BaseModel):
-    model_config = examples({"reply": "See you then"})
+    model_config = examples({"starts_at": "{soon}", "reply": "See you then"})
     reply: Note = ""
     starts_at: AwareDatetime | None = None
 
